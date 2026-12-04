@@ -5,7 +5,7 @@
 //   abrir {id}                            -> detalhes (participantes e foto, se houver)
 //   foto {id, img}                        -> anexa a foto da lista assinada (JPEG, até ~700 KB)
 //   concluir {id, valor}                  -> marca como concluída (exige foto) ou volta para pendente
-//   presenca {id, marcas:{pid:'P'|'A'|''}, extras:[nome]} -> grava a conferência (presente/ausente) e pessoas não pré-cadastradas
+//   presenca {id, marcas:{pid:'P'|'A'|''}, extras:[nome ou {n:nome,l:linha}]} -> grava a conferência (presente/ausente) e pessoas não pré-cadastradas
 //   registros                             -> uma linha por pessoa x treinamento (listas concluídas) para filtro e Excel
 //   excluir {id}                          -> apaga a lista física do histórico
 // Chaves: hist:ID (meta), hist:ID:pt (participantes), hist:ID:ft (foto), zset "historico".
@@ -89,7 +89,7 @@ module.exports = async (req, res) => {
       case 'abrir': {
         const [pt, ft] = await L.pipe([['HGETALL', `hist:${id}:pt`], ['GET', `hist:${id}:ft`]]);
         const participantes = Object.entries(L.pares(pt)).map(([pid, v]) => ({ id: pid, ...L.parse(v) })).sort((a, c) => (a.o || 0) - (c.o || 0))
-          .map(p => ({ pid: p.id, nome: String(p.n || '').toUpperCase(), re: String(p.re || '').toUpperCase(), cc: String(p.cc || '').toUpperCase(), cargo: String(p.cargo || '').toUpperCase(), pr: p.pr || '', extra: !!p.x }));
+          .map(p => ({ pid: p.id, nome: String(p.n || '').toUpperCase(), re: String(p.re || '').toUpperCase(), cc: String(p.cc || '').toUpperCase(), cargo: String(p.cargo || '').toUpperCase(), pr: p.pr || '', extra: !!p.x, linha: p.l || 0 }));
         return L.enviar(res, 200, { ok: true, id, meta: m0, participantes, foto: ft || null });
       }
 
@@ -118,7 +118,8 @@ module.exports = async (req, res) => {
           const nome = L.nomeNorm(String((e && e.n) || e || '')).toUpperCase();
           if (!L.nomeOk(nome)) continue;
           const pid = 'x' + Date.now().toString(36) + add.toString(36) + Math.floor(Math.random() * 1296).toString(36);
-          cmds.push(['HSET', `hist:${id}:pt`, pid, JSON.stringify({ n: nome, re: '', cc: '', cargo: '', o: maior + 1 + add, x: 1, pr: 'P' })]);
+          const lin = Math.floor(Number(e && e.l)); // linha do papel onde o nome manuscrito aparece (opcional)
+          cmds.push(['HSET', `hist:${id}:pt`, pid, JSON.stringify({ n: nome, re: '', cc: '', cargo: '', o: maior + 1 + add, x: 1, pr: 'P', ...(lin >= 1 && lin <= 60 ? { l: lin } : {}) })]);
           add++;
         }
         if (cmds.length) await L.pipe(cmds);
