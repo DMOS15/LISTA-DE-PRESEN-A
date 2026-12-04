@@ -164,6 +164,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
     <div><label for="local">Local</label><input id="local" placeholder="Ex.: Sala de treinamento"></div>
   </div>
   <p class="hint">Data, turma e local valem para todas as listas. Os horários das listas seguintes são calculados a partir do início e da carga horária de cada treinamento.</p>
+  <div class="pre" style="margin-top:12px"><label><input type="checkbox" id="preGeral" onchange="setPreGeral(this.checked)"><span>Pré-registrar os participantes (vale para todas as listas)</span></label><small>Marque para digitar os nomes de cada lista: eles saem impressos no PDF, a lista é salva em Presença física (com QR e marcas para ler a foto) e libera a assinatura digital. Desmarcado, o PDF sai só com o cabeçalho.</small></div>
 </section>
 
 <section class="card" id="s3">
@@ -662,7 +663,9 @@ async function syncInstr(){
 /* ---------- listas ---------- */
 const emptyRow=()=>({nome:'',re:'',cc:'',cargo:'',on:true});
 const padRows=(a,n=5)=>{while(a.length<n)a.push(emptyRow());return a};
-function newList(){return{dep:curDep,tid:null,nome:'',carga:null,inicio:'',manual:false,instrutor:'',iid:null,extra:'',pessoas:padRows([]),sid:null,pre:false,hid:null}}
+function newList(){return{dep:curDep,tid:null,nome:'',carga:null,inicio:'',manual:false,instrutor:'',iid:null,extra:'',pessoas:padRows([]),sid:null,pre:preAtual(),hid:null}}
+function preAtual(){const e=document.getElementById('preGeral');return !!(e&&e.checked)}
+function setPreGeral(v){lists.forEach(l=>{l.pre=!!v});renderLists();save();if(v){const f=document.querySelector('.list [data-c=nome]');if(f)f.focus()}}
 const temDados=p=>!!(String(p.nome||'').trim()||String(p.re||'').trim()||String(p.cc||'').trim()||String(p.cargo||'').trim());
 const rowBad=p=>p.on!==false&&temDados(p)&&!nomeOk(p.nome);
 function pessoasDe(L){return(L.pessoas||[]).filter(p=>p.on!==false).map(p=>({nome:normNome(p.nome),re:normNome(p.re),cc:normNome(p.cc),cargo:normNome(p.cargo)})).filter(p=>p.nome)}
@@ -718,7 +721,6 @@ function renderLists(){
       <div><label>Horário</label><div class="time"><input type="time" data-f="inicio" value="${l.inicio}"><span class="to">às</span><span class="end" data-f="fim">--:--</span></div></div>
       <div><label>Instrutor</label><select data-f="instr">${instrOpts(l)}</select></div>
       <div class="full"><label>Conteúdo adicional</label><textarea data-f="extra" rows="1" placeholder="Opcional">${esc(l.extra)}</textarea></div>
-      <div class="full pre"><label><input type="checkbox" data-f="pre"${l.pre?' checked':''}><span>Pré-registrar os participantes desta lista</span></label><small>Marque para digitar os nomes (ficam impressos no PDF e liberam a assinatura digital). Desmarcado, o PDF sai só com o cabeçalho.</small></div>
       <div class="full nomes" data-f="nomesbox" style="${l.pre?'':'display:none'}"><label>Participantes <span class="cnt" data-f="cnt"></span></label>
         ${gridHtml(l)}
         <div class="pgt"><button class="small" data-act="add">+ Linha</button><button class="small" data-act="add5">+ 5 linhas</button>${i>0?'<button class="small" data-act="cp1">Copiar participantes da lista 1</button>':''}<button class="small danger" data-act="clr">Limpar participantes</button><span class="hint" style="margin:0">Marque a caixa para incluir na lista · tudo sai em MAIÚSCULAS · pode colar direto do Excel (Nome, RE, C.Custo, Cargo)</span></div>
@@ -761,7 +763,6 @@ $('lists').addEventListener('input',e=>{
 });
 $('lists').addEventListener('change',e=>{
   const d=e.target.closest('.list');if(!d)return;const i=+d.dataset.i,l=lists[i];
-  if(e.target.dataset.f==='pre'){l.pre=e.target.checked;const nb=d.querySelector('[data-f=nomesbox]');nb.style.display=l.pre?'':'none';save();if(l.pre){const f=nb.querySelector('[data-c=nome]');if(f)f.focus()}return}
   if(e.target.dataset.f==='all'){l.pessoas.forEach(p=>p.on=e.target.checked);renderGrid(i);return}
   if(e.target.dataset.f==='instr'){const v=e.target.value;if(v==='L')return;const x=instrs.find(y=>String(y.id)===v);l.iid=x?x.id:null;l.instrutor=x?x.nome:'';save();return}
   if(e.target.dataset.c){
@@ -841,14 +842,15 @@ function up(el){const a=el.selectionStart,b=el.selectionEnd;el.value=el.value.to
 ['data','turma','local'].forEach(id=>$(id).addEventListener('input',()=>{if(id!=='data')up($(id));updateChips();save()}));
 
 /* ---------- salvar / carregar estado ---------- */
-function save(){try{localStorage.setItem(KS,JSON.stringify({data:$('data').value,turma:$('turma').value,local:$('local').value,inicio:$('inicio').value,lists}))}catch(e){}}
+function save(){try{localStorage.setItem(KS,JSON.stringify({data:$('data').value,turma:$('turma').value,local:$('local').value,inicio:$('inicio').value,pre:preAtual(),lists}))}catch(e){}}
 function load(){
   loadDeps();loadCat();renderCat();loadInstr();renderInstr();
   try{
     const s=JSON.parse(localStorage.getItem(KS)||'null');
     if(s&&Array.isArray(s.lists)&&s.lists.length){
+      $('preGeral').checked=s.pre!=null?!!s.pre:s.lists.some(l=>l.pre);
       $('data').value=s.data||'';$('turma').value=s.turma||'';$('local').value=s.local||'';$('inicio').value=s.inicio||'08:00';
-      lists=s.lists.map(l=>{const o={...newList(),...l};if(!l.dep||!deps.some(d=>d.id===l.dep))o.dep=deps.some(d=>d.id==='xi')?'xi':curDep;if(!Array.isArray(l.pessoas))o.pessoas=padRows(parseNomes(l.nomes).map(p=>({...p,on:true})));else padRows(o.pessoas,1);delete o.nomes;return o});reconcileInstr();
+      lists=s.lists.map(l=>{const o={...newList(),...l};o.pre=preAtual();if(!l.dep||!deps.some(d=>d.id===l.dep))o.dep=deps.some(d=>d.id==='xi')?'xi':curDep;if(!Array.isArray(l.pessoas))o.pessoas=padRows(parseNomes(l.nomes).map(p=>({...p,on:true})));else padRows(o.pessoas,1);delete o.nomes;return o});reconcileInstr();
       lists.forEach(l=>{if(l.tid!=null){const t=catalog.find(x=>x.id===l.tid);if(!t){l.tid=null;l.nome='';l.carga=null}else l.nome=t.nome}});
       $('qty').value=lists.length;renderLists();updateChips();return;
     }
@@ -1058,7 +1060,7 @@ function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,
 async function openDigital(i){
   const L=lists[i];
   if(L.tid==null&&!L.nome){toast('Selecione o treinamento desta lista primeiro.',1);return}
-  if(!L.pre){toast('Marque "Pré-registrar os participantes" nesta lista primeiro.',1);return}
+  if(!L.pre){toast('Marque "Pré-registrar os participantes" em Dados do dia primeiro.',1);return}
   const pr=problemaNomes(i);if(pr!=null){mostrarProblema(i,pr);return}
   const ps=pessoasDe(L);
   if(!ps.length){toast('Preencha os participantes desta lista (nome e sobrenome).',1);return}
