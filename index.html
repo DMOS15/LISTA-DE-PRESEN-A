@@ -919,11 +919,15 @@ async function buildPdf(items){
           }catch(e){}
         }
       }
-      if(it.qr)desenharQR(pg,it.qr,out,reg,rgb);
+      if(it.qr){desenharMarcas(pg,H,rgb);desenharQR(pg,it.qr,out,reg,rgb)}
     }
   }
   return out.save();
 }
+// Marcas de canto (leitura da foto): 4 quadrados pretos em posição conhecida; o de cima à esquerda é maior.
+// Centros em pt, com y contado do topo da folha. Usadas por analisarFoto() para alinhar a foto com o formulário.
+const MARCAS=[{x:18,y:18,t:16},{x:578.5,y:17.5,t:11},{x:578.5,y:767.5,t:11},{x:17.5,y:824.3,t:11}]; // TL, TR, BR, BL
+function desenharMarcas(pg,H,rgb){for(const m of MARCAS)pg.drawRectangle({x:m.x-m.t/2,y:H-m.y-m.t/2,width:m.t,height:m.t,color:rgb(0,0,0)})}
 // QR da lista física: leva à página de foto (foto.html?h=ID). Canto inferior direito da folha.
 function desenharQR(pg,hid,out,reg,rgb){
   const url=new URL('foto.html?h='+hid,location.href).href,q=makeQR(url),n=q.n,quiet=2,tam=58,m=tam/(n+quiet*2),x0=534,y0=8;
@@ -1227,12 +1231,108 @@ function fecharH(){$('hbox').style.display='none';$('hin').innerHTML=''}
 const PART_NOME=new Set(['DE','DA','DO','DAS','DOS','E']);
 // Na tela, só o primeiro e o último nome (o nome completo fica só no PDF impresso e no registro interno).
 function nomeCurto(n){const w=String(n||'').trim().split(/\s+/).filter(Boolean);if(w.length<2)return w.join(' ');let u=w.length-1;while(u>1&&PART_NOME.has(w[u]))u--;return w[0]+' '+w[u]}
-let HV=null,hMarcas={},hExtras=[];
+
+// ===== Leitura da foto: marcas de canto -> alinhamento -> tinta por linha (não interpreta letra) =====
+const COLN=[58.5,200.5],COLA=[434.5,555.5],LTOP=244.8,LRH=17.52;
+function carregaImg(src){return new Promise((ok,err)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>err(new Error('foto ilegível'));im.src=src})}
+function binar(g,w,h,R,k){ // pixel escuro = bem mais escuro que a média local
+  const W1=w+1,I=new Float64Array(W1*(h+1));
+  for(let y=0;y<h;y++){let r=0;for(let x=0;x<w;x++){r+=g[y*w+x];I[(y+1)*W1+x+1]=I[y*W1+x+1]+r}}
+  const b=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){const y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);
+    for(let x=0;x<w;x++){const x0=Math.max(0,x-R),x1=Math.min(w,x+R+1),n=(x1-x0)*(y1-y0);
+      const m=(I[y1*W1+x1]-I[y0*W1+x1]-I[y1*W1+x0]+I[y0*W1+x0])/n;const v=g[y*w+x];
+      b[y*w+x]=(v<m*k&&v<190)?1:0}}
+  return b;
+}
+function acharMarcas(b,w,h){
+  const lab=new Int32Array(w*h),cand=[],st=[];let id=0;
+  for(let i=0;i<w*h;i++){
+    if(!b[i]||lab[i])continue;id++;let x0=w,y0=h,x1=0,y1=0,n=0,sx=0,sy=0;st.length=0;st.push(i);lab[i]=id;
+    while(st.length){const p=st.pop(),px=p%w,py=(p-px)/w;n++;sx+=px;sy+=py;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;
+      if(px>0&&b[p-1]&&!lab[p-1]){lab[p-1]=id;st.push(p-1)}if(px<w-1&&b[p+1]&&!lab[p+1]){lab[p+1]=id;st.push(p+1)}
+      if(py>0&&b[p-w]&&!lab[p-w]){lab[p-w]=id;st.push(p-w)}if(py<h-1&&b[p+w]&&!lab[p+w]){lab[p+w]=id;st.push(p+w)}}
+    const bw=x1-x0+1,bh=y1-y0+1;
+    if(bw<7||bh<7||bw>w*.12||bh>w*.12)continue;
+    const asp=bw/bh,fill=n/(bw*bh);
+    if(asp<.6||asp>1.67||fill<.55)continue;
+    // isolamento: a marca está cercada de papel claro (letras e linhas de tabela têm vizinhos escuros)
+    const sz=(bw+bh)/2,m1=Math.max(2,Math.round(sz*.2)),m2=Math.max(4,Math.round(sz*.45));let ring=0,tot=0;
+    for(let yy=Math.max(0,y0-m2);yy<=Math.min(h-1,y1+m2);yy++)for(let xx=Math.max(0,x0-m2);xx<=Math.min(w-1,x1+m2);xx++){
+      if(xx>=x0-m1&&xx<=x1+m1&&yy>=y0-m1&&yy<=y1+m1)continue;tot++;if(b[yy*w+xx])ring++}
+    if(ring/tot>.06)continue;
+    cand.push({x:sx/n,y:sy/n,s:sz});
+  }
+  return cand;
+}
+function homog(src,dst){ // 4 pontos src->dst, devolve [a..h]
+  const A=[],B=[];
+  for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
+  for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
+    [A[c],A[p]]=[A[p],A[c]];[B[c],B[p]]=[B[p],B[c]];
+    for(let r=c+1;r<8;r++){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];B[r]-=f*B[c]}}
+  const h=new Array(8);for(let r=7;r>=0;r--){let t=B[r];for(let k=r+1;k<8;k++)t-=A[r][k]*h[k];h[r]=t/A[r][r]}
+  return h;
+}
+const aplicaH=(H,x,y)=>{const d=H[6]*x+H[7]*y+1;return[(H[0]*x+H[1]*y+H[2])/d,(H[3]*x+H[4]*y+H[5])/d]};
+function escolheQuad(c,W0,H0){ // 4 candidatos em sentido horário (início arbitrário); a orientação é decidida depois, pela tinta dos nomes
+  let best=null;const n=Math.min(c.length,16);c=c.slice().sort((a,b)=>b.s-a.s).slice(0,n);
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)for(let d=b+1;d<n;d++)for(let e=d+1;e<n;e++){
+    const q=[c[a],c[b],c[d],c[e]],cx=q.reduce((t,p)=>t+p.x,0)/4,cy=q.reduce((t,p)=>t+p.y,0)/4;
+    q.sort((p,r)=>Math.atan2(p.y-cy,p.x-cx)-Math.atan2(r.y-cy,r.x-cx));
+    const sz=q.map(p=>p.s),mn=Math.min(...sz),mx=Math.max(...sz);if(mx/mn>2.3)continue;
+    const D=(p,r)=>Math.hypot(p.x-r.x,p.y-r.y),e1=D(q[0],q[1]),e2=D(q[1],q[2]),e3=D(q[2],q[3]),e4=D(q[3],q[0]);
+    const ratio=(e1+e3)/(e2+e4),alvo=560.5/806,okR=Math.abs(ratio/alvo-1)<.35||Math.abs(ratio*alvo-1)<.35;if(!okR)continue;
+    if(Math.min(e1,e2,e3,e4)<Math.min(W0,H0)*.3||mn*8>Math.min(e1,e2,e3,e4))continue;
+    let conv=true;for(let i=0;i<4;i++){const p=q[i],r=q[(i+1)%4],t=q[(i+2)%4];if((r.x-p.x)*(t.y-r.y)-(r.y-p.y)*(t.x-r.x)<=0)conv=false}
+    if(!conv)continue;
+    const area=Math.abs((q[0].x*q[1].y-q[1].x*q[0].y)+(q[1].x*q[2].y-q[2].x*q[1].y)+(q[2].x*q[3].y-q[3].x*q[2].y)+(q[3].x*q[0].y-q[0].x*q[3].y))/2;
+    const sc=area*mn;if(!best||sc>best.sc)best={sc,q};
+  }
+  return best&&best.q;
+}
+// devolve {ok,msg,linhas:[{k,ass,nome}],anot}
+async function analisarFoto(src,nPre){
+  try{
+    const im=await carregaImg(src),k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(im,0,0,w,h);
+    const d=cx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);
+    for(let i=0;i<w*h;i++)g[i]=(d[i*4]*299+d[i*4+1]*587+d[i*4+2]*114)/1000;
+    const big=binar(g,w,h,Math.round(Math.max(w,h)/18),.6),quad=escolheQuad(acharMarcas(big,w,h),w,h);
+    if(!quad)return{ok:false,msg:'Não encontrei as 4 marcas pretas dos cantos na foto. Fotografe a folha inteira, de frente e com boa luz (listas impressas antes desta versão não têm as marcas). Confira manualmente.'};
+    const ink=binar(g,w,h,10,.82);
+    const amostrar=(H,xa,xb,ya,yb)=>{let t=0,n=0;for(let y=ya;y<=yb;y+=.9)for(let x=xa;x<=xb;x+=.9){const[u,v]=aplicaH(H,x,y),iu=Math.round(u),iv=Math.round(v);n++;if(iu>=0&&iv>=0&&iu<w&&iv<h&&ink[iv*w+iu])t++}return t/n};
+    const linhaDe=(H,r)=>{const top=LTOP+r*LRH;return{k:r,ass:amostrar(H,COLA[0]+4,COLA[1]-4,top+3.2,top+LRH-3.2),nome:amostrar(H,COLN[0]+3,COLN[1]-3,top+3.2,top+LRH-3.2)}};
+    // 4 giros possíveis: vale o que põe os nomes impressos (tinta) onde está a coluna NOME
+    let H=null,melhor=-1;const np=Math.max(1,Math.min(nPre||1,NROWS));
+    for(let rot=0;rot<4;rot++){
+      const o=[0,1,2,3].map(i=>quad[(i+rot)%4]),Hh=homog(MARCAS.map(m=>[m.x,m.y]),o.map(p=>[p.x,p.y]));
+      let t=0;for(let r=0;r<np;r++)t+=linhaDe(Hh,r).nome;t/=np;
+      if(t>melhor){melhor=t;H=Hh}
+    }
+    if(melhor<.03)return{ok:false,msg:'Achei as marcas, mas não consegui alinhar a folha com o formulário. Fotografe a folha inteira, de frente, e confira manualmente.'};
+    const linhas=[];for(let r=0;r<NROWS;r++)linhas.push(linhaDe(H,r));
+    // imagem anotada (conferência visual): contorno de cada célula de assinatura
+    const an=document.createElement('canvas');an.width=w;an.height=h;const ax=an.getContext('2d');ax.drawImage(cv,0,0);
+    return{ok:true,linhas,H,w,h,ax,an,quad};
+  }catch(e){return{ok:false,msg:'Não consegui analisar a foto ('+e.message+'). Confira manualmente.'}}
+}
+const T_ASS=.03,T_VAZIO=.012;
+function veredito(l){return l.ass>=T_ASS?'P':l.ass<=T_VAZIO?'A':'?'}
+function desenhaAnot(r,cls){ // cls: k -> cor
+  const ax=r.ax;ax.lineWidth=Math.max(2,r.w/400);
+  r.linhas.forEach(l=>{const c=cls[l.k];if(!c)return;const top=LTOP+l.k*LRH;
+    const pts=[[COLA[0],top],[COLA[1],top],[COLA[1],top+LRH],[COLA[0],top+LRH]].map(p=>aplicaH(r.H,p[0],p[1]));
+    ax.strokeStyle=c;ax.beginPath();pts.forEach((p,i)=>i?ax.lineTo(p[0],p[1]):ax.moveTo(p[0],p[1]));ax.closePath();ax.stroke()});
+  return r.an.toDataURL('image/jpeg',.7);
+}
+let HV=null,hMarcas={},hExtras=[],hAuto=null,hSug={},hAnot='';
 async function abrirH(id){
   try{
     const j=await hist('abrir',{id}),m=j.meta,conc=m.status==='concluida';
-    HV={id,j,conc};hMarcas={};j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});hExtras=[];
+    HV={id,j,conc};hMarcas={};j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});hExtras=[];hAuto=null;hSug={};hAnot='';
     desenharH();$('hbox').style.display='flex';
+    if(j.foto&&!conc)lerFotoH();
   }catch(e){toast(e.message,1)}
 }
 function desenharH(){
@@ -1241,22 +1341,54 @@ function desenharH(){
   const bt=(pid,v,t,c)=>`<button class="small mk${hMarcas[pid]===v?' '+c:''}" ${conc?'disabled':''} onclick="marcarH('${pid}','${v}')">${t}</button>`;
   $('hin').innerHTML=`<h3 style="margin:0 0 6px">${esc(m.treinamento||'')} <span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
     <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor: '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div>
-    ${j.foto?`<img class="foto" alt="Foto da lista assinada" src="${j.foto}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar">`:'<p class="empty">Ainda não há foto da lista assinada.</p>'}
+    ${j.foto?(hAuto&&hAuto.ok&&hAnot&&!conc?'':`<img class="foto" alt="Foto da lista assinada" src="${j.foto}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar">`):'<p class="empty">Ainda não há foto da lista assinada.</p>'}
+    ${autoBoxH()}
     <p class="hint" style="margin:10px 0 6px">Olhe a foto e marque cada pessoa: <b>Presente</b> (assinou) ou <b>Ausente</b> (não assinou). ${conc?'':`<button class="small" onclick="todosP()">Marcar todos presentes</button>`}</p>
-    <table class="mkt">${ps.map((p,i)=>`<tr><td>${i+1}</td><td><b>${esc(nomeCurto(p.nome))}</b>${p.extra?' <span class="pill f">não pré-cadastrado</span>':''}<br><small>${esc([p.re,p.cargo].filter(Boolean).join(' · '))}</small></td><td class="r">${bt(p.pid,'P','Presente','ok')}${bt(p.pid,'A','Ausente','no')}</td></tr>`).join('')}</table>
+    <table class="mkt">${ps.map((p,i)=>`<tr><td>${i+1}</td><td><b>${esc(nomeCurto(p.nome))}</b>${p.extra?' <span class="pill f">não pré-cadastrado'+(p.linha?' · linha '+p.linha:'')+'</span>':''}${sugH(p.pid)}<br><small>${esc([p.re,p.cargo].filter(Boolean).join(' · '))}</small></td><td class="r">${bt(p.pid,'P','Presente','ok')}${bt(p.pid,'A','Ausente','no')}</td></tr>`).join('')}</table>
     ${conc?'':`<div class="extra"><b>Alguém assinou e não estava na lista?</b> Digite nome e sobrenome:<div class="hfil" style="margin:6px 0 0"><input id="hExtra" placeholder="Nome e sobrenome" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraH()"><button class="small" onclick="addExtraH()">Incluir como presente</button></div>
-      ${hExtras.length?`<small>A incluir ao salvar: ${hExtras.map(esc).join(', ')}</small>`:''}</div>`}
+      ${hExtras.length?`<small>A incluir ao salvar: ${hExtras.map(e=>esc(e.n)+(e.l?' (linha '+e.l+')':'')).join(', ')}</small>`:''}</div>`}
     <p class="hint" style="margin:10px 0">Marcados: ${marcados} de ${ps.length} · Presentes: ${pres} · Ausentes: ${aus}</p>
     <div class="acts">
       ${conc?`<button class="small" onclick="concluirH('${id}',false)">Voltar para pendente</button>`:`<button class="small" onclick="fotoAqui('${id}')">${j.foto?'Trocar foto':'Anexar foto'}</button><button class="small" onclick="salvarH()">Salvar conferência</button>${j.foto?`<button class="small primary" onclick="concluirH('${id}',true)">Conferi: concluir</button>`:''}`}
       <button class="small" onclick="fecharH()">Fechar</button></div>`;
 }
-function marcarH(pid,v){hMarcas[pid]=hMarcas[pid]===v?'':v;if(!hMarcas[pid])delete hMarcas[pid];desenharH()}
-function todosP(){HV.j.participantes.forEach(p=>{hMarcas[p.pid]='P'});desenharH()}
-function addExtraH(){const i=$('hExtra'),n=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(n.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome.',1);return}hExtras.push(n);desenharH()}
+// Leitura automática: sugere Presente/Ausente pela tinta na célula de assinatura; quem confirma é o usuário.
+async function lerFotoH(){
+  const id=HV.id,ps=HV.j.participantes,pre=ps.filter(p=>!p.extra);
+  hAuto={carregando:true};desenharH();
+  let r;
+  if(pre.length>NROWS)r={ok:false,msg:'Listas com mais de '+NROWS+' pessoas têm mais de uma folha: a leitura automática só vale para 1 folha. Confira manualmente.'};
+  else r=await analisarFoto(HV.j.foto,pre.length);
+  if(!HV||HV.id!==id)return;
+  hSug={};
+  if(r.ok){
+    const cls={};
+    pre.forEach((p,i)=>{const l=r.linhas[i],v=veredito(l);cls[i]=v==='P'?'#1a9a3a':v==='A'?'#d12':'#e69500';
+      if(!hMarcas[p.pid]&&v!=='?'){hMarcas[p.pid]=v;hSug[p.pid]=v}else if(!hMarcas[p.pid])hSug[p.pid]='?'});
+    r.manu=[];const jaL=new Set(ps.filter(p=>p.extra&&p.linha).map(p=>p.linha));
+    for(let k=pre.length;k<NROWS;k++){const l=r.linhas[k];if((l.nome>=.02||l.ass>=T_ASS)&&!jaL.has(k+1)){r.manu.push({n:k+1,nome:l.nome,ass:l.ass});cls[k]='#2563eb'}}
+    hAnot=desenhaAnot(r,cls);
+  }
+  hAuto=r;desenharH();
+}
+function sugH(pid){const v=hSug[pid];if(!v)return'';return v==='P'?' <span class="pill c" title="Sugestão automática: há marca na assinatura. Confira na foto.">assinatura detectada</span>':v==='A'?' <span class="pill" style="background:#fde2e2;color:#a00" title="Sugestão automática: linha sem marca. Confira na foto.">sem marca</span>':' <span class="pill f" title="Pouca tinta. Confira na foto e marque.">incerto: confira</span>'}
+function autoBoxH(){
+  if(HV.conc||!HV.j.foto||!hAuto)return'';
+  if(hAuto.carregando)return'<p class="hint">Lendo a foto...</p>';
+  if(!hAuto.ok)return`<p class="hint" style="color:#a00">${esc(hAuto.msg)}</p>`;
+  const n=Object.values(hSug),nP=n.filter(v=>v==='P').length,nA=n.filter(v=>v==='A').length,nI=n.filter(v=>v==='?').length;
+  return`<div class="extra"><b>Leitura automática da foto</b><br><small>Sugeriu ${nP} presente(s) (assinatura detectada) e ${nA} ausente(s) (linha sem marca)${nI?`, ${nI} para você decidir`:''}. O site só vê se há tinta na célula; não lê nomes nem confere a assinatura. <b>Confira na foto antes de concluir.</b></small>
+    ${hAnot?`<img class="foto" alt="Foto da lista com a leitura automática" src="${hAnot}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar"><small>Verde: assinatura detectada · Vermelho: sem marca · Laranja: incerto · Azul: escrita fora do pré-cadastro</small>`:''}
+    ${hAuto.manu&&hAuto.manu.length?`<div style="margin-top:8px"><b>Escrita à mão fora do pré-cadastro:</b> ${hAuto.manu.map(m=>`<div class="hfil" style="margin:6px 0 0"><span>Linha ${m.n}:</span><input id="hl${m.n}" placeholder="Nome e sobrenome da linha ${m.n}" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraLinha(${m.n})"><button class="small" onclick="addExtraLinha(${m.n})">Incluir como presente</button></div>`).join('')}<small>Se não for um nome (rabisco ou mancha), ignore a linha.</small></div>`:''}</div>`;
+}
+function addExtraLinha(n){const i=$('hl'+n),v=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(v.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome da linha '+n+'.',1);return}
+  hExtras=hExtras.filter(e=>e.l!==n);hExtras.push({n:v,l:n});if(hAuto&&hAuto.manu)hAuto.manu=hAuto.manu.filter(m=>m.n!==n);desenharH()}
+function marcarH(pid,v){delete hSug[pid];hMarcas[pid]=hMarcas[pid]===v?'':v;if(!hMarcas[pid])delete hMarcas[pid];desenharH()}
+function todosP(){HV.j.participantes.forEach(p=>{hMarcas[p.pid]='P';delete hSug[p.pid]});desenharH()}
+function addExtraH(){const i=$('hExtra'),n=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(n.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome.',1);return}hExtras.push({n,l:0});desenharH()}
 async function salvarH(quieto){
   const marcas={};HV.j.participantes.forEach(p=>{marcas[p.pid]=hMarcas[p.pid]||''});
-  const r=await hist('presenca',{id:HV.id,marcas,extras:hExtras});
+  const r=await hist('presenca',{id:HV.id,marcas,extras:hExtras.map(e=>({n:e.n,l:e.l||undefined}))});
   if(!quieto)toast('Conferência salva.');
   if(hExtras.length||r.adicionados){hExtras=[];const j=await hist('abrir',{id:HV.id});HV.j=j;j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});desenharH()}
 }
