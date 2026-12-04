@@ -1336,7 +1336,7 @@ function medirCelula(g,w,h,H,x0,x1,top,bot){
   return{f:kept/areaI,ok:true,rect:[xa+l1/sc,xa+r0/sc,ya+t1/sc,ya+b0/sc]};
 }
 // devolve {ok,msg,linhas:[{k,ass,carg,nome,rA,rC}],anot}
-async function analisarFoto(src,nPre){
+async function analisarFoto(src,nPre,manual){
   try{
     const im=await carregaImg(src),k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
     const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(im,0,0,w,h);
@@ -1348,6 +1348,9 @@ async function analisarFoto(src,nPre){
     // 1ª tentativa exige marca isolada (papel claro ao redor); a 2ª aceita marca junto da borda da folha.
     // Em cada uma, 4 giros possíveis: vale o que põe os nomes impressos (tinta) onde está a coluna NOME.
     let H=null,melhor=-1,achou=false;const np=Math.max(1,Math.min(nPre||1,NROWS));
+    if(manual&&manual.length===4){ // cantos indicados pelo usuário (TL, TR, BR, BL do formulário, lidos na vertical)
+      H=homog(MARCAS.map(m=>[m.x,m.y]),manual.map(p=>[p[0]*w,p[1]*h]));achou=true;melhor=1;
+    }else
     for(const semAnel of [false,true]){
       const quad=escolheQuad(acharMarcas(big,w,h,g,semAnel),w,h);if(!quad)continue;achou=true;
       for(let rot=0;rot<4;rot++){
@@ -1357,8 +1360,12 @@ async function analisarFoto(src,nPre){
       }
       if(melhor>=.03)break;
     }
-    if(!achou)return{ok:false,msg:'Não encontrei as 4 marcas pretas dos cantos na foto. Fotografe a folha inteira, de frente e com boa luz (listas impressas antes desta versão não têm as marcas). Confira manualmente.'};
-    if(melhor<.03)return{ok:false,msg:'Achei as marcas, mas não consegui alinhar a folha com o formulário. Fotografe a folha inteira, de frente, e confira manualmente.'};
+    if(!achou)return{ok:false,manual:true,msg:'Não encontrei as 4 marcas pretas dos cantos na foto. Fotografe a folha inteira, de frente e com boa luz (listas impressas antes desta versão não têm as marcas). Você também pode tocar nos 4 cantos da folha (botão abaixo) ou conferir manualmente.'};
+    if(melhor<.03)return{ok:false,manual:true,msg:'Achei as marcas, mas não consegui alinhar a folha com o formulário. Toque nos 4 cantos da folha (botão abaixo), fotografe de novo ou confira manualmente.'};
+    if(!manual){ // confere o alinhamento: abaixo dos nomes impressos a coluna NOME deve estar quase sem tinta
+      let tail=0,nt=0;for(let r=np;r<Math.min(NROWS,np+6);r++){tail+=linhaDe(H,r).nome;nt++}
+      if(nt&&tail/nt>melhor*.5)return{ok:false,manual:true,msg:'Não tenho certeza do alinhamento da folha com o formulário. Toque nos 4 cantos da folha (botão abaixo) para eu medir com precisão.'};
+    }
     const linhas=[];
     for(let r=0;r<NROWS;r++){const top=LTOP+r*LRH,bot=top+LRH,a=medirCelula(g,w,h,H,COLA[0],COLA[1],top,bot),c=medirCelula(g,w,h,H,COLC[0],COLC[1],top,bot);
       // coluna NOME só importa nas linhas sem nome impresso (escrita à mão fora do pré-cadastro)
@@ -1379,17 +1386,18 @@ function veredito(l,cargoImpresso){
   return{v:'?',nota:''};
 }
 function desenhaAnot(r,cls){ // cls: k -> cor; desenha as células de assinatura e de cargo como foram medidas
-  const ax=r.ax;ax.lineWidth=Math.max(2,r.w/450);
+  const ax=r.ax;
+  ax.save();ax.strokeStyle='#e6007e';ax.lineWidth=Math.max(2,r.w/400);MARCAS.forEach(m=>{const p=aplicaH(r.H,m.x,m.y),rr=Math.max(8,r.w/60);ax.beginPath();ax.arc(p[0],p[1],rr,0,6.3);ax.stroke()});ax.restore();ax.lineWidth=Math.max(2,r.w/450);
   const cx=(rc,top,bot)=>{const R=rc||[0,0,top,bot];return[[R[0],R[2]],[R[1],R[2]],[R[1],R[3]],[R[0],R[3]]].map(p=>aplicaH(r.H,p[0],p[1]))};
   r.linhas.forEach(l=>{const c=cls[l.k];if(!c)return;
     for(const rc of [l.rA,l.rC]){const pts=cx(rc);ax.strokeStyle=c;ax.beginPath();pts.forEach((p,i)=>i?ax.lineTo(p[0],p[1]):ax.moveTo(p[0],p[1]));ax.closePath();ax.stroke()}});
   return r.an.toDataURL('image/jpeg',.7);
 }
-let HV=null,hMarcas={},hExtras=[],hAuto=null,hSug={},hNota={},hAnot='';
+let HV=null,hCant=null,hMarcas={},hExtras=[],hAuto=null,hSug={},hNota={},hAnot='';
 async function abrirH(id){
   try{
     const j=await hist('abrir',{id}),m=j.meta,conc=m.status==='concluida';
-    HV={id,j,conc};hMarcas={};j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});hExtras=[];hAuto=null;hSug={};hNota={};hAnot='';
+    HV={id,j,conc};hMarcas={};j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});hExtras=[];hAuto=null;hCant=null;hSug={};hNota={};hAnot='';
     desenharH();$('hbox').style.display='flex';
     if(j.foto&&!conc)lerFotoH();
   }catch(e){toast(e.message,1)}
@@ -1400,7 +1408,7 @@ function desenharH(){
   const bt=(pid,v,t,c)=>`<button class="small mk${hMarcas[pid]===v?' '+c:''}" ${conc?'disabled':''} onclick="marcarH('${pid}','${v}')">${t}</button>`;
   $('hin').innerHTML=`<h3 style="margin:0 0 6px">${esc(m.treinamento||'')} <span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
     <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor: '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div>
-    ${j.foto?(hAuto&&hAuto.ok&&hAnot&&!conc?'':`<img class="foto" alt="Foto da lista assinada" src="${j.foto}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar">`):'<p class="empty">Ainda não há foto da lista assinada.</p>'}
+    ${j.foto?(hCant||(hAuto&&hAuto.ok&&hAnot&&!conc)?'':`<img class="foto" alt="Foto da lista assinada" src="${j.foto}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar">`):'<p class="empty">Ainda não há foto da lista assinada.</p>'}
     ${autoBoxH()}
     <p class="hint" style="margin:10px 0 6px">Olhe a foto e marque cada pessoa: <b>Presente</b> (assinou) ou <b>Ausente</b> (não assinou). ${conc?'':`<button class="small" onclick="todosP()">Marcar todos presentes</button>`}</p>
     <table class="mkt">${ps.map((p,i)=>`<tr><td>${i+1}</td><td><b>${esc(nomeCurto(p.nome))}</b>${p.extra?' <span class="pill f">não pré-cadastrado'+(p.linha?' · linha '+p.linha:'')+'</span>':''}${sugH(p.pid)}<br><small>${esc([p.re,p.cargo].filter(Boolean).join(' · '))}</small></td><td class="r">${bt(p.pid,'P','Presente','ok')}${bt(p.pid,'A','Ausente','no')}</td></tr>`).join('')}</table>
@@ -1412,12 +1420,12 @@ function desenharH(){
       <button class="small" onclick="fecharH()">Fechar</button></div>`;
 }
 // Leitura automática: sugere Presente/Ausente pela tinta na célula de assinatura; quem confirma é o usuário.
-async function lerFotoH(){
+async function lerFotoH(manual){
   const id=HV.id,ps=HV.j.participantes,pre=ps.filter(p=>!p.extra);
   hAuto={carregando:true};desenharH();
   let r;
   if(pre.length>NROWS)r={ok:false,msg:'Listas com mais de '+NROWS+' pessoas têm mais de uma folha: a leitura automática só vale para 1 folha. Confira manualmente.'};
-  else r=await analisarFoto(HV.j.foto,pre.length);
+  else r=await analisarFoto(HV.j.foto,pre.length,manual);
   if(!HV||HV.id!==id)return;
   hSug={};
   if(r.ok){
@@ -1431,15 +1439,27 @@ async function lerFotoH(){
   }
   hAuto=r;desenharH();
 }
+const CANTO_TXT=['canto SUPERIOR ESQUERDO (perto do logo JDE)','canto SUPERIOR DIREITO','canto INFERIOR DIREITO (perto do QR code)','canto INFERIOR ESQUERDO'];
+function abrirCantos(){hCant={pts:[]};desenharH()}
+function hcTap(ev){const im=ev.currentTarget,rc=im.getBoundingClientRect();hCant.pts.push([(ev.clientX-rc.left)/rc.width,(ev.clientY-rc.top)/rc.height]);
+  if(hCant.pts.length<4){desenharH();return}
+  const pts=hCant.pts;hCant=null;lerFotoH(pts)}
+function hcDesfaz(){hCant.pts.pop();desenharH()}
+function hcSai(){hCant=null;desenharH()}
+function pickerH(){const p=hCant.pts,i=p.length;
+  return`<div class="extra"><b>Toque no quadrado preto do ${CANTO_TXT[i]}</b><br><small>Leia a folha na vertical (logo JDE em cima). Toque no centro de cada um dos 4 quadrados pretos, nesta ordem: superior esquerdo, superior direito, inferior direito, inferior esquerdo. Ampliar a foto ajuda. (${i}/4)</small>
+    <div style="position:relative;display:inline-block;max-width:100%;margin-top:6px"><img src="${HV.j.foto}" style="max-width:100%;display:block;cursor:crosshair" onclick="hcTap(event)">${p.map((q,k)=>`<span style="position:absolute;left:${q[0]*100}%;top:${q[1]*100}%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #e6007e;border-radius:50%;color:#e6007e;font:700 11px/14px sans-serif;text-align:center;pointer-events:none">${k+1}</span>`).join('')}</div><br>
+    <button class="small" onclick="hcDesfaz()">Desfazer</button> <button class="small" onclick="hcSai()">Cancelar</button></div>`}
 function sugH(pid){const v=hSug[pid],n=hNota[pid]||'';if(!v)return'';
   return v==='P'?' <span class="pill c" title="Sugestão automática: assinatura e cargo preenchidos. Confira na foto.">assinatura + cargo</span>':v==='A'?' <span class="pill" style="background:#fde2e2;color:#a00" title="Sugestão automática: assinatura ou cargo vazio. Confira na foto.">'+(n||'sem marca')+'</span>':' <span class="pill f" title="Pouca tinta. Confira na foto e marque.">incerto: confira</span>'}
 function autoBoxH(){
   if(HV.conc||!HV.j.foto||!hAuto)return'';
+  if(hCant)return pickerH();
   if(hAuto.carregando)return'<p class="hint">Lendo a foto...</p>';
-  if(!hAuto.ok)return`<p class="hint" style="color:#a00">${esc(hAuto.msg)}</p>`;
+  if(!hAuto.ok)return`<p class="hint" style="color:#a00">${esc(hAuto.msg)}</p><button class="small" onclick="abrirCantos()">Tocar nos 4 cantos da folha</button>`;
   const n=Object.values(hSug),nP=n.filter(v=>v==='P').length,nA=n.filter(v=>v==='A').length,nI=n.filter(v=>v==='?').length;
   return`<div class="extra"><b>Leitura automática da foto</b><br><small>Sugeriu ${nP} presente(s) (assinatura e cargo preenchidos) e ${nA} ausente(s) (assinatura ou cargo vazio)${nI?`, ${nI} para você decidir`:''}. O site só vê se há tinta na célula; não lê nomes nem confere a assinatura. <b>Confira na foto antes de concluir.</b></small>
-    ${hAnot?`<img class="foto" alt="Foto da lista com a leitura automática" src="${hAnot}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar"><small>Verde: assinatura e cargo preenchidos · Vermelho: assinatura ou cargo vazio · Laranja: incerto · Azul: escrita fora do pré-cadastro</small>`:''}
+    ${hAnot?`<img class="foto" alt="Foto da lista com a leitura automática" src="${hAnot}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar"><small>Verde: assinatura e cargo preenchidos · Vermelho: assinatura ou cargo vazio · Laranja: incerto · Azul: escrita fora do pré-cadastro · Círculos rosa: os 4 cantos que o site achou (devem ficar sobre os quadrados pretos)</small><br><button class="small" onclick="abrirCantos()">Os quadrados rosa estão fora do lugar? Tocar nos 4 cantos</button>`:''}
     ${hAuto.manu&&hAuto.manu.length?`<div style="margin-top:8px"><b>Escrita à mão fora do pré-cadastro:</b> ${hAuto.manu.map(m=>`<div class="hfil" style="margin:6px 0 0"><span>Linha ${m.n}:</span><input id="hl${m.n}" placeholder="Nome e sobrenome da linha ${m.n}" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraLinha(${m.n})"><button class="small" onclick="addExtraLinha(${m.n})">Incluir como presente</button></div>`).join('')}<small>Se não for um nome (rabisco ou mancha), ignore a linha.</small></div>`:''}</div>`;
 }
 function addExtraLinha(n){const i=$('hl'+n),v=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(v.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome da linha '+n+'.',1);return}
