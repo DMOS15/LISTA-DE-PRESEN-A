@@ -1282,7 +1282,7 @@ function homog(src,dst){ // 4 pontos src->dst, devolve [a..h]
 }
 const aplicaH=(H,x,y)=>{const d=H[6]*x+H[7]*y+1;return[(H[0]*x+H[1]*y+H[2])/d,(H[3]*x+H[4]*y+H[5])/d]};
 function escolheQuad(c,W0,H0){ // 4 candidatos em sentido horário (início arbitrário); a orientação é decidida depois, pela tinta dos nomes
-  let best=null;const n=Math.min(c.length,16);c=c.slice().sort((a,b)=>b.s-a.s).slice(0,n);
+  const all=[];const n=Math.min(c.length,16);c=c.slice().sort((a,b)=>b.s-a.s).slice(0,n);
   for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)for(let d=b+1;d<n;d++)for(let e=d+1;e<n;e++){
     const q=[c[a],c[b],c[d],c[e]],cx=q.reduce((t,p)=>t+p.x,0)/4,cy=q.reduce((t,p)=>t+p.y,0)/4;
     q.sort((p,r)=>Math.atan2(p.y-cy,p.x-cx)-Math.atan2(r.y-cy,r.x-cx));
@@ -1293,9 +1293,9 @@ function escolheQuad(c,W0,H0){ // 4 candidatos em sentido horário (início arbi
     let conv=true;for(let i=0;i<4;i++){const p=q[i],r=q[(i+1)%4],t=q[(i+2)%4];if((r.x-p.x)*(t.y-r.y)-(r.y-p.y)*(t.x-r.x)<=0)conv=false}
     if(!conv)continue;
     const area=Math.abs((q[0].x*q[1].y-q[1].x*q[0].y)+(q[1].x*q[2].y-q[2].x*q[1].y)+(q[2].x*q[3].y-q[3].x*q[2].y)+(q[3].x*q[0].y-q[0].x*q[3].y))/2;
-    const sc=area*mn;if(!best||sc>best.sc)best={sc,q};
+    all.push({sc:area*mn,q});
   }
-  return best&&best.q;
+  all.sort((a,b)=>b.sc-a.sc);return all.slice(0,40).map(x=>x.q); // vários candidatos: quem decide é a estrutura da tabela (scoreH)
 }
 // Mede a tinta (escrita à mão) dentro de uma célula: endireita a célula num retalho (4 px por pt), acha as linhas
 // da tabela perto do lugar esperado, descarta as linhas e os pontinhos do papel e devolve a fração de área com tinta.
@@ -1316,7 +1316,7 @@ function medirCelula(g,w,h,H,x0,x1,top,bot){
   const acha=(arr,c0,lim)=>{let b=-1,bv=lim;for(let k=Math.max(0,c0-3*sc);k<=Math.min(arr.length-1,c0+3*sc);k++)if(arr[k]>bv){bv=arr[k];b=k}return b};
   const eT=M*sc,eB=Math.round((M+bot-top)*sc);
   let lt=acha(hf,eT,.55),lb=acha(hf,eB,.55);
-  const topIn=(lt<0?eT:lt)+Math.round(1.6*sc)+0,botIn=(lb<0?eB:lb)-Math.round(1.6*sc);
+  const topIn=(lt<0?eT:lt)+Math.round((lt<0?2.4:1.6)*sc),botIn=(lb<0?eB:lb)-Math.round((lb<0?2.4:1.6)*sc);
   let t1=topIn,b0=botIn;if(lt>=0){while(t1<T&&hf[t1]>.4)t1++;t1+=2}if(lb>=0){while(b0>0&&hf[b0]>.4)b0--;b0-=2}
   // linhas verticais (só nas linhas do meio da célula)
   const vf=new Float32Array(W);for(let i=0;i<W;i++){let c=0,n=0;for(let j=t1;j<b0;j++){n++;c+=dk[j*W+i]}vf[i]=n>0?c/n:0}
@@ -1324,15 +1324,27 @@ function medirCelula(g,w,h,H,x0,x1,top,bot){
   let ll=acha(vf,eL,.6),lr=acha(vf,eR,.6),l1=(ll<0?eL:ll),r0=(lr<0?eR:lr);
   if(ll>=0){l1=ll;while(l1<W&&vf[l1]>.4)l1++}l1+=2;if(lr>=0){r0=lr;while(r0>0&&vf[r0]>.4)r0--}r0-=2;
   if(b0-t1<12||r0-l1<30)return{f:0,rect:[x0,x1,top,bot],ok:false};
-  // componentes: só conta traço de verdade (>= 30 px), ignora pontinhos e restos de linha
-  const lab=new Uint8Array(W*T),st=[];let kept=0;const areaI=(b0-t1)*(r0-l1);
-  for(let j=t1;j<b0;j++)for(let i=l1;i<r0;i++){const q=j*W+i;if(!dk[q]||lab[q])continue;
-    let n=0,mnx=i,mxx=i,mny=j,mxy=j;st.length=0;st.push(q);lab[q]=1;
-    while(st.length){const c=st.pop(),cx=c%W,cy=(c-cx)/W;n++;if(cx<mnx)mnx=cx;if(cx>mxx)mxx=cx;if(cy<mny)mny=cy;if(cy>mxy)mxy=cy;
-      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy;if(nx<l1||nx>=r0||ny<t1||ny>=b0)continue;const nq=ny*W+nx;if(dk[nq]&&!lab[nq]){lab[nq]=1;st.push(nq)}}}
-    const bw=mxx-mnx+1,bh=mxy-mny+1;
-    if(n<30)continue;if((bh<=8&&bw>=(r0-l1)*.7)||(bw<=8&&bh>=(b0-t1)*.8))continue;
-    kept+=n}
+  // retira as linhas da grade já detectadas e rotula os traços na área toda (inclusive a margem fora da célula):
+  // cada traço pertence à célula onde está o seu centro. Assim a assinatura de um que invade a linha vizinha não conta na vizinha.
+  const dk2=Uint8Array.from(dk);
+  for(const[k0,L]of[[lt,'h'],[lb,'h']])if(k0>=0)for(let j=Math.max(0,k0-3);j<=Math.min(T-1,k0+3);j++)if(hf[j]>.4)for(let i=0;i<W;i++)dk2[j*W+i]=0;
+  for(const[k0,L]of[[ll,'v'],[lr,'v']])if(k0>=0)for(let i=Math.max(0,k0-3);i<=Math.min(W-1,k0+3);i++)if(vf[i]>.4)for(let j=0;j<T;j++)dk2[j*W+i]=0;
+  const lab=new Uint8Array(W*T),st=[];let kept=0;const areaI=(b0-t1)*(r0-l1),cw=r0-l1;
+  for(let j0=0;j0<T;j0++)for(let i0=0;i0<W;i0++){const q0=j0*W+i0;if(!dk2[q0]||lab[q0])continue;
+    let n=0,mnx=i0,mxx=i0,mny=j0,mxy=j0,sy=0,sx=0;const px=[];st.length=0;st.push(q0);lab[q0]=1;
+    while(st.length){const c=st.pop(),cx=c%W,cy=(c-cx)/W;n++;px.push(c);sx+=cx;sy+=cy;if(cx<mnx)mnx=cx;if(cx>mxx)mxx=cx;if(cy<mny)mny=cy;if(cy>mxy)mxy=cy;
+      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy;if(nx<0||nx>=W||ny<0||ny>=T)continue;const nq=ny*W+nx;if(dk2[nq]&&!lab[nq]){lab[nq]=1;st.push(nq)}}}
+    const bw=mxx-mnx+1,bh=mxy-mny+1,ccx=sx/n,ccy=sy/n;
+    if(n<30)continue;
+    if(ccx<l1||ccx>=r0||ccy<t1||ccy>=b0)continue; // o centro do traço está noutra célula
+    if(bw>=bh*5&&n<bw*5.5&&bw>=cw*.2)continue;     // resto de linha horizontal (tabela torta/ondulada na foto)
+    if(bw>=Math.max(24,cw*.12)){ // linha ondulada: em quase toda coluna um único trecho curto (<= 9 px); letra tem traços verticais maiores
+      const cm=new Map();for(const c of px){const cx=c%W,cy=(c-cx)/W,o=cm.get(cx);if(o){o.n++;if(cy<o.a)o.a=cy;if(cy>o.b)o.b=cy}else cm.set(cx,{n:1,a:cy,b:cy})}
+      let ll=0;for(const o of cm.values())if(o.b-o.a+1===o.n&&o.n<=14)ll++;
+      if(ll>=bw*.8&&bh<=bw*.25)continue}
+    if(bh>=bw*5&&n<bh*5.5&&bh>=(b0-t1)*.5)continue; // resto de linha vertical
+    let m=0;for(const c of px){const cx=c%W,cy=(c-cx)/W;if(cx>=l1&&cx<r0&&cy>=t1&&cy<b0)m++}
+    kept+=m}
   return{f:kept/areaI,ok:true,rect:[xa+l1/sc,xa+r0/sc,ya+t1/sc,ya+b0/sc]};
 }
 // devolve {ok,msg,linhas:[{k,ass,carg,nome,rA,rC}],anot}
@@ -1350,19 +1362,33 @@ async function analisarFoto(src,nPre,manual){
     let H=null,melhor=-1,achou=false;const np=Math.max(1,Math.min(nPre||1,NROWS));
     if(manual&&manual.length===4){ // cantos indicados pelo usuário (TL, TR, BR, BL do formulário, lidos na vertical)
       H=homog(MARCAS.map(m=>[m.x,m.y]),manual.map(p=>[p[0]*w,p[1]*h]));achou=true;melhor=1;
-    }else
-    for(const semAnel of [false,true]){
-      const quad=escolheQuad(acharMarcas(big,w,h,g,semAnel),w,h);if(!quad)continue;achou=true;
-      for(let rot=0;rot<4;rot++){
-        const o=[0,1,2,3].map(i=>quad[(i+rot)%4]),Hh=homog(MARCAS.map(m=>[m.x,m.y]),o.map(p=>[p.x,p.y]));
-        let t=0;for(let r=0;r<np;r++)t+=linhaDe(Hh,r).nome;t/=np;
-        if(t>melhor){melhor=t;H=Hh}
-      }
-      if(melhor>=.03)break;
     }
+    // Pontuação do alinhamento pela estrutura do formulário: as 31 linhas horizontais da tabela têm de cair onde a
+    // homografia as prevê (tinta nas linhas, papel entre elas). Marcas falsas (cantos da mesa, sombras) não passam.
+    const scoreH=Hh=>{let on=0,off=0,n=0;
+      for(let r=0;r<=NROWS;r+=1){const yl=LTOP+r*LRH,ym=yl+LRH/2;
+        for(let x=70;x<=545;x+=4){let a=0,b=0;
+          for(const dy of [-1.2,0,1.2]){let[u,v]=aplicaH(Hh,x,yl+dy);u=Math.round(u);v=Math.round(v);if(u>=0&&v>=0&&u<w&&v<h&&ink[v*w+u])a=1;
+            [u,v]=aplicaH(Hh,x,ym+dy);u=Math.round(u);v=Math.round(v);if(u>=0&&v>=0&&u<w&&v<h&&ink[v*w+u])b=1}
+          on+=a;off+=b;n++}}
+      return(on-off)/n};
+    let melhorLS=-1;
+    if(!(manual&&manual.length===4))for(const semAnel of [false,true]){
+      const quads=escolheQuad(acharMarcas(big,w,h,g,semAnel),w,h);if(!quads.length)continue;achou=true;
+      let Hb=null,lsb=-1;
+      for(const quad of quads)for(let rot=0;rot<4;rot++){
+        const o=[0,1,2,3].map(i=>quad[(i+rot)%4]),Hh=homog(MARCAS.map(m=>[m.x,m.y]),o.map(p=>[p.x,p.y])),ls=scoreH(Hh);
+        if(ls>lsb){lsb=ls;Hb=Hh}
+      }
+      if(!Hb||lsb<=melhorLS)continue;
+      let t=0;for(let r=0;r<np;r++)t+=linhaDe(Hb,r).nome;t/=np;
+      melhorLS=lsb;H=Hb;melhor=t;
+      if(lsb>=.18&&t>=.03)break;
+    }
+    if(melhorLS<.08&&!manual){H=null;melhor=-1}
     if(!achou)return{ok:false,manual:true,msg:'Não encontrei as 4 marcas pretas dos cantos na foto. Fotografe a folha inteira, de frente e com boa luz (listas impressas antes desta versão não têm as marcas). Você também pode tocar nos 4 cantos da folha (botão abaixo) ou conferir manualmente.'};
-    if(melhor<.03)return{ok:false,manual:true,msg:'Achei as marcas, mas não consegui alinhar a folha com o formulário. Toque nos 4 cantos da folha (botão abaixo), fotografe de novo ou confira manualmente.'};
-    if(!manual){ // confere o alinhamento: abaixo dos nomes impressos a coluna NOME deve estar quase sem tinta
+    if(!manual&&melhorLS<.12&&melhor<.03)return{ok:false,manual:true,msg:'Achei as marcas, mas não consegui alinhar a folha com o formulário. Toque nos 4 cantos da folha (botão abaixo), fotografe de novo ou confira manualmente.'};
+    if(!manual&&melhorLS<.15){ // confere o alinhamento: abaixo dos nomes impressos a coluna NOME deve estar quase sem tinta
       let tail=0,nt=0;for(let r=np;r<Math.min(NROWS,np+6);r++){tail+=linhaDe(H,r).nome;nt++}
       if(nt&&tail/nt>melhor*.5)return{ok:false,manual:true,msg:'Não tenho certeza do alinhamento da folha com o formulário. Toque nos 4 cantos da folha (botão abaixo) para eu medir com precisão.'};
     }
