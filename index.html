@@ -121,7 +121,7 @@ table.pg td input[data-c]{text-transform:uppercase}
 .pill.f{background:#e9dfcf;color:#3f3a31}.pill.d{background:#dfe9f5;color:#24476b}.pill.p{background:#fff0c2;color:#7a5b00}.pill.c{background:#dff1e2;color:#1f5a2c}
 #hbox{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;z-index:60;overflow:auto;padding:20px}
 #hbox .in{background:#fff;border-radius:14px;max-width:880px;width:100%;padding:20px}
-#hbox img.foto{max-width:100%;border:1px solid var(--latte);border-radius:8px;display:block;margin:10px 0}
+#hbox img.foto.zoom{max-width:none;width:170%;max-height:none}#hbox .in{overflow-x:auto}.mkt{width:100%;border-collapse:collapse;font-size:14px}.mkt td{padding:6px 4px;border-bottom:1px solid var(--latte);vertical-align:middle}.mkt td.r{text-align:right;white-space:nowrap}.mkt small{color:#6b5f55}button.mk{background:#fff;border:1px solid var(--latte)}button.mk.ok{background:#1f7a3a;color:#fff;border-color:#1f7a3a}button.mk.no{background:#c0392b;color:#fff;border-color:#c0392b}#hbox .extra{background:#faf5ec;border-radius:10px;padding:10px;margin-top:10px}.reg td,.reg th{padding:6px 8px;border-bottom:1px solid var(--latte);text-align:left;font-size:13px}.reg{width:100%;border-collapse:collapse}.sit-P{color:#1f7a3a;font-weight:700}.sit-A{color:#c0392b;font-weight:700}#hbox img.foto{max-width:100%;max-height:50vh;object-fit:contain;border:1px solid var(--latte);border-radius:8px;display:block;margin:10px 0}
 #hbox .pl2{columns:2;font-size:13px;margin:8px 0}@media(max-width:700px){#hbox .pl2{columns:1}}
 
 table.pg td input[data-c=nome]{min-width:200px}
@@ -264,10 +264,16 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
     <div id="blocoDig"><p class="hint" style="margin:0 0 12px">Para criar uma lista digital, marque <b>Pré-registrar os participantes</b> na lista (aba <b>Gerar listas</b>), digite os nomes e clique em <b>Abrir para assinatura digital</b>. Quem assina usa o link ou o QR code, sem PIN. Ao encerrar a lista, ela vai para o <b>Histórico</b>.</p>
     <div id="sessBox"></div></div>
     <div id="blocoHist" style="display:none"><p class="hint" style="margin:0 0 12px">Aqui ficam as listas <b>digitais encerradas</b> e as listas <b>físicas</b> (impressas com participantes). A lista física fica <b>pendente</b> até você anexar a foto da lista assinada e conferir. Cada departamento vê só as suas.</p>
-      <div class="hfil"><input type="search" id="hBusca" placeholder="Buscar treinamento, instrutor, turma..." oninput="renderHist()">
+      <div class="hfil"><button class="small on" id="hvL" onclick="hVista('listas')">Listas</button><button class="small" id="hvR" onclick="hVista('reg')">Registros por pessoa</button></div>
+      <div id="hListas"><div class="hfil"><input type="search" id="hBusca" placeholder="Buscar treinamento, instrutor, turma..." oninput="renderHist()">
         <button class="small on" data-hf="todas" onclick="hFiltro('s','todas',this)">Todas</button><button class="small" data-hf="pendente" onclick="hFiltro('s','pendente',this)">Pendentes</button><button class="small" data-hf="concluida" onclick="hFiltro('s','concluida',this)">Concluídas</button>
         <button class="small on" data-hf="todos" onclick="hFiltro('t','todos',this)">Física + digital</button><button class="small" data-hf="fisica" onclick="hFiltro('t','fisica',this)">Físicas</button><button class="small" data-hf="digital" onclick="hFiltro('t','digital',this)">Digitais</button></div>
       <div id="histBox"></div></div>
+      <div id="hReg" style="display:none"><p class="hint" style="margin:0 0 10px">Uma linha por pessoa e treinamento, das listas <b>concluídas</b> (físicas conferidas e digitais encerradas). Serve para saber quem fez cada treinamento e quem faltou. Os nomes aparecem só com primeiro e último nome.</p>
+        <div class="hfil"><input type="search" id="rBusca" placeholder="Buscar nome, RE, treinamento..." oninput="renderReg()"><input type="date" id="rDe" onchange="renderReg()" title="De"><input type="date" id="rAte" onchange="renderReg()" title="Até">
+          <select id="rSit" onchange="renderReg()"><option value="">Presentes e ausentes</option><option value="PRESENTE">Só presentes</option><option value="AUSENTE">Só ausentes</option></select>
+          <button class="small primary" onclick="baixarCSV()">Baixar planilha (CSV/Excel)</button></div>
+        <div id="regBox"></div></div></div>
   </div>
 </section>
 </div>
@@ -1174,6 +1180,27 @@ function renderHist(){
         <button class="small" onclick="abrirDig('${x.id}')">Participantes</button>
         <button class="small" onclick="pdfSessao('${x.id}')">PDF assinado</button>`}</div></div>`}).join('');
 }
+let REG=[];
+function hVista(v){$('hListas').style.display=v==='listas'?'':'none';$('hReg').style.display=v==='reg'?'':'none';$('hvL').classList.toggle('on',v==='listas');$('hvR').classList.toggle('on',v==='reg');if(v==='reg')loadReg()}
+async function loadReg(){try{const j=await hist('registros');REG=j.linhas;renderReg()}catch(e){toast(e.message,1)}}
+function regFiltrados(){
+  const q=($('rBusca').value||'').toLocaleUpperCase('pt-BR').trim(),de=$('rDe').value,ate=$('rAte').value,st=$('rSit').value;
+  return REG.filter(r=>(!st||r.situacao===st)&&(!de||r.data>=de)&&(!ate||r.data<=ate)&&(!q||[nomeCurto(r.nome),r.re,r.treinamento,r.turma,r.cargo].join(' ').toLocaleUpperCase('pt-BR').includes(q)));
+}
+function renderReg(){
+  const f=regFiltrados(),box=$('regBox');
+  if(!f.length){box.innerHTML='<p class="empty">'+(REG.length?'Nada com esse filtro.':'Ainda não há listas concluídas.')+'</p>';return}
+  const pr=f.filter(r=>r.situacao==='PRESENTE').length;
+  box.innerHTML=`<p class="hint">${f.length} registro(s) · ${pr} presente(s) · ${f.length-pr} ausente(s)</p><div style="overflow:auto"><table class="reg"><tr><th>Data</th><th>Treinamento</th><th>Turma</th><th>Nome</th><th>RE</th><th>Situação</th></tr>${f.slice(0,500).map(r=>`<tr><td>${esc(fmtDate(r.data))}</td><td>${esc(r.treinamento)}</td><td>${esc(r.turma)}</td><td>${esc(nomeCurto(r.nome))}${r.extra?' <small>(não pré-cadastrado)</small>':''}</td><td>${esc(r.re)}</td><td class="sit-${r.situacao==='PRESENTE'?'P':'A'}">${r.situacao}</td></tr>`).join('')}</table></div>${f.length>500?'<p class="hint">Mostrando 500; use os filtros ou baixe a planilha completa.</p>':''}`;
+}
+function baixarCSV(){
+  const f=regFiltrados();if(!f.length){toast('Nada para baixar.',1);return}
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const cab=['DATA','TREINAMENTO','TURMA','HORARIO','LOCAL','INSTRUTOR','NOME','RE','CC','CARGO','SITUACAO','TIPO DE LISTA','NAO PRE-CADASTRADO'];
+  const linhas=f.map(r=>[fmtDate(r.data),r.treinamento,r.turma,r.horario,r.local,r.instrutor,nomeCurto(r.nome),r.re,r.cc,r.cargo,r.situacao,r.tipo==='fisica'?'FISICA':'DIGITAL',r.extra?'SIM':'NAO'].map(q).join(';'));
+  const blob=new Blob(['\ufeff'+cab.map(q).join(';')+'\r\n'+linhas.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Registros de treinamento - '+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();toast('Planilha baixada (abre no Excel).');
+}
 async function abrirDig(id){
   try{const j=await gestao('abrir',{id});const m=j.meta;
     $('hin').innerHTML=`<h3 style="margin:0 0 6px">${esc(m.treinamento||'')}</h3><div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local].filter(Boolean).map(esc).join(' · ')}</div>
@@ -1183,22 +1210,44 @@ async function abrirDig(id){
   }catch(e){toast(e.message,1)}
 }
 function fecharH(){$('hbox').style.display='none';$('hin').innerHTML=''}
+const PART_NOME=new Set(['DE','DA','DO','DAS','DOS','E']);
+// Na tela, só o primeiro e o último nome (o nome completo fica só no PDF impresso e no registro interno).
+function nomeCurto(n){const w=String(n||'').trim().split(/\s+/).filter(Boolean);if(w.length<2)return w.join(' ');let u=w.length-1;while(u>1&&PART_NOME.has(w[u]))u--;return w[0]+' '+w[u]}
+let HV=null,hMarcas={},hExtras=[];
 async function abrirH(id){
   try{
     const j=await hist('abrir',{id}),m=j.meta,conc=m.status==='concluida';
-    $('hin').innerHTML=`<h3 style="margin:0 0 6px">${esc(m.treinamento||'')} <span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
-      <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor: '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div>
-      <p class="hint" style="margin:10px 0 0">Participantes (${j.participantes.length}) — confira com a foto:</p>
-      <ol class="pl2">${j.participantes.map(p=>`<li>${esc(p.nome)}</li>`).join('')}</ol>
-      ${j.foto?`<img class="foto" alt="Foto da lista assinada" src="${j.foto}">`:'<p class="empty">Ainda não há foto da lista assinada.</p>'}
-      <div class="acts">
-        ${conc?`<button class="small" onclick="concluirH('${id}',false)">Voltar para pendente</button>`:`<button class="small" onclick="fotoAqui('${id}')">${j.foto?'Trocar foto':'Anexar foto'}</button>${j.foto?`<button class="small primary" onclick="concluirH('${id}',true)">Conferi as assinaturas: concluir</button>`:''}`}
-        <button class="small" onclick="fecharH()">Fechar</button></div>`;
-    $('hbox').style.display='flex';
+    HV={id,j,conc};hMarcas={};j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});hExtras=[];
+    desenharH();$('hbox').style.display='flex';
   }catch(e){toast(e.message,1)}
 }
+function desenharH(){
+  const {id,j,conc}=HV,m=j.meta,ps=j.participantes;
+  const marcados=ps.filter(p=>hMarcas[p.pid]).length,pres=ps.filter(p=>hMarcas[p.pid]==='P').length,aus=ps.filter(p=>hMarcas[p.pid]==='A').length;
+  const bt=(pid,v,t,c)=>`<button class="small mk${hMarcas[pid]===v?' '+c:''}" ${conc?'disabled':''} onclick="marcarH('${pid}','${v}')">${t}</button>`;
+  $('hin').innerHTML=`<h3 style="margin:0 0 6px">${esc(m.treinamento||'')} <span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
+    <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor: '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div>
+    ${j.foto?`<img class="foto" alt="Foto da lista assinada" src="${j.foto}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar">`:'<p class="empty">Ainda não há foto da lista assinada.</p>'}
+    <p class="hint" style="margin:10px 0 6px">Olhe a foto e marque cada pessoa: <b>Presente</b> (assinou) ou <b>Ausente</b> (não assinou). ${conc?'':`<button class="small" onclick="todosP()">Marcar todos presentes</button>`}</p>
+    <table class="mkt">${ps.map((p,i)=>`<tr><td>${i+1}</td><td><b>${esc(nomeCurto(p.nome))}</b>${p.extra?' <span class="pill f">não pré-cadastrado</span>':''}<br><small>${esc([p.re,p.cargo].filter(Boolean).join(' · '))}</small></td><td class="r">${bt(p.pid,'P','Presente','ok')}${bt(p.pid,'A','Ausente','no')}</td></tr>`).join('')}</table>
+    ${conc?'':`<div class="extra"><b>Alguém assinou e não estava na lista?</b> Digite nome e sobrenome:<div class="hfil" style="margin:6px 0 0"><input id="hExtra" placeholder="Nome e sobrenome" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraH()"><button class="small" onclick="addExtraH()">Incluir como presente</button></div>
+      ${hExtras.length?`<small>A incluir ao salvar: ${hExtras.map(esc).join(', ')}</small>`:''}</div>`}
+    <p class="hint" style="margin:10px 0">Marcados: ${marcados} de ${ps.length} · Presentes: ${pres} · Ausentes: ${aus}</p>
+    <div class="acts">
+      ${conc?`<button class="small" onclick="concluirH('${id}',false)">Voltar para pendente</button>`:`<button class="small" onclick="fotoAqui('${id}')">${j.foto?'Trocar foto':'Anexar foto'}</button><button class="small" onclick="salvarH()">Salvar conferência</button>${j.foto?`<button class="small primary" onclick="concluirH('${id}',true)">Conferi: concluir</button>`:''}`}
+      <button class="small" onclick="fecharH()">Fechar</button></div>`;
+}
+function marcarH(pid,v){hMarcas[pid]=hMarcas[pid]===v?'':v;if(!hMarcas[pid])delete hMarcas[pid];desenharH()}
+function todosP(){HV.j.participantes.forEach(p=>{hMarcas[p.pid]='P'});desenharH()}
+function addExtraH(){const i=$('hExtra'),n=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(n.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome.',1);return}hExtras.push(n);desenharH()}
+async function salvarH(quieto){
+  const marcas={};HV.j.participantes.forEach(p=>{marcas[p.pid]=hMarcas[p.pid]||''});
+  const r=await hist('presenca',{id:HV.id,marcas,extras:hExtras});
+  if(!quieto)toast('Conferência salva.');
+  if(hExtras.length||r.adicionados){hExtras=[];const j=await hist('abrir',{id:HV.id});HV.j=j;j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});desenharH()}
+}
 async function concluirH(id,v){
-  try{await hist('concluir',{id,valor:v});toast(v?'Lista concluída e salva no histórico.':'Lista voltou para pendente.');fecharH();loadHist(true)}catch(e){toast(e.message,1)}
+  try{if(v)await salvarH(true);await hist('concluir',{id,valor:v});toast(v?'Lista concluída e salva no histórico.':'Lista voltou para pendente.');fecharH();loadHist(true)}catch(e){toast(e.message,1)}
 }
 async function excluirH(id){
   if(!confirm('Excluir esta lista física do histórico (inclusive a foto)? Não dá para desfazer.'))return;
