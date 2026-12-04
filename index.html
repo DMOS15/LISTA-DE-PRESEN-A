@@ -1246,14 +1246,14 @@ async function baixarBackup(){
     for(let i=0;i<f.length;i++){const x=f[i],m=x.meta;btn.textContent='Gerando '+(i+1)+' de '+f.length+'...';
       try{
         const dados=await pdfBackup(x),d=m.data||'',ano=d.slice(0,4)||'Sem data',mes=d?String(+d.slice(5,7)).padStart(2,'0')+' - '+MESES[+d.slice(5,7)-1]:'Sem data';
-        let base=(d||'sem-data')+' - '+nomeArq(m.treinamento)+(m.status==='concluida'?'':' [pendente]'),nome=ano+'/'+mes+'/'+base+'.pdf',n=2;
+        let base=(d?d.slice(8,10)+'-'+d.slice(5,7)+'-'+d.slice(0,4):'sem-data')+' - '+nomeArq(m.treinamento)+(m.status==='concluida'?'':' [pendente]'),nome=ano+'/'+mes+'/'+base+'.pdf',n=2;
         while(usados.has(nome.toLowerCase()))nome=ano+'/'+mes+'/'+base+' ('+n++ +').pdf';
         usados.add(nome.toLowerCase());arqs.push({nome,dados:dados});
       }catch(e){falhas++}
     }
     if(!arqs.length){toast('Não consegui gerar nenhum PDF.',1);return}
     const a=document.createElement('a');a.href=URL.createObjectURL(montaZip(arqs));
-    const mes=$('hMes').value;a.download='Backup listas de presenca - '+(mes?mes:'todas')+' - '+new Date().toISOString().slice(0,10)+'.zip';
+    const mes=$('hMes').value;const hj=new Date(),p2=n=>String(n).padStart(2,'0');a.download='Backup listas de presenca - '+(mes?mes.slice(5,7)+'-'+mes.slice(0,4):'todas')+' - '+p2(hj.getDate())+'-'+p2(hj.getMonth()+1)+'-'+hj.getFullYear()+'.zip';
     document.body.appendChild(a);a.click();a.remove();toast('Backup baixado: '+arqs.length+' PDF(s)'+(falhas?' ('+falhas+' com falha)':'')+'.');
   }finally{btn.disabled=false;btn.textContent=txt}
 }
