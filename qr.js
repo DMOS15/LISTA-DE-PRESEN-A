@@ -1257,4 +1257,4 @@ module.exports = QRCode;
 
 };
 var QRCode=R('index');
-window.makeQR=function(text){var q=new QRCode(-1,2);q.addData(text);q.make();return{n:q.getModuleCount(),dark:function(r,c){return q.isDark(r,c)}}};})();
+window.makeQR=function(text,lvl){var q=new QRCode(-1,lvl==null?2:lvl);q.addData(text);q.make();return{n:q.getModuleCount(),dark:function(r,c){return q.isDark(r,c)}}};})();
