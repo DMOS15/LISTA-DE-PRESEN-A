@@ -1239,7 +1239,7 @@ const PART_NOME=new Set(['DE','DA','DO','DAS','DOS','E']);
 function nomeCurto(n){const w=String(n||'').trim().split(/\s+/).filter(Boolean);if(w.length<2)return w.join(' ');let u=w.length-1;while(u>1&&PART_NOME.has(w[u]))u--;return w[0]+' '+w[u]}
 
 // ===== Leitura da foto: marcas de canto -> alinhamento -> tinta por linha (não interpreta letra) =====
-const COLN=[58.5,200.5],COLA=[434.5,555.5],LTOP=244.8,LRH=17.52;
+const COLN=[58.5,200.5],COLC=[292,434.5],COLA=[434.5,555.5],LTOP=244.8,LRH=17.52;
 function carregaImg(src){return new Promise((ok,err)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>err(new Error('foto ilegível'));im.src=src})}
 function binar(g,w,h,R,k){ // pixel escuro = bem mais escuro que a média local
   const W1=w+1,I=new Float64Array(W1*(h+1));
@@ -1297,7 +1297,45 @@ function escolheQuad(c,W0,H0){ // 4 candidatos em sentido horário (início arbi
   }
   return best&&best.q;
 }
-// devolve {ok,msg,linhas:[{k,ass,nome}],anot}
+// Mede a tinta (escrita à mão) dentro de uma célula: endireita a célula num retalho (4 px por pt), acha as linhas
+// da tabela perto do lugar esperado, descarta as linhas e os pontinhos do papel e devolve a fração de área com tinta.
+function patchDe(g,w,h,H,xa,xb,ya,yb,sc){
+  const W=Math.round((xb-xa)*sc),T=Math.round((yb-ya)*sc),p=new Float32Array(W*T);
+  for(let j=0;j<T;j++){const y=ya+(j+.5)/sc;for(let i=0;i<W;i++){const x=xa+(i+.5)/sc,[u,v]=aplicaH(H,x,y),x0=Math.floor(u-.5),y0=Math.floor(v-.5);
+    if(x0<0||y0<0||x0>=w-1||y0>=h-1){p[j*W+i]=255;continue}
+    const fx=u-.5-x0,fy=v-.5-y0,a=g[y0*w+x0],b=g[y0*w+x0+1],c=g[(y0+1)*w+x0],d=g[(y0+1)*w+x0+1];
+    p[j*W+i]=a*(1-fx)*(1-fy)+b*fx*(1-fy)+c*(1-fx)*fy+d*fx*fy}}
+  return{p,W,T};
+}
+function medirCelula(g,w,h,H,x0,x1,top,bot){
+  const sc=4,M=5,xa=x0-M,xb=x1+M,ya=top-M,yb=bot+M,{p,W,T}=patchDe(g,w,h,H,xa,xb,ya,yb,sc);
+  const srt=Float32Array.from(p).sort(),bg=srt[Math.floor(srt.length*.6)],thr=Math.max(20,bg*.16);
+  const dk=new Uint8Array(W*T);for(let i=0;i<W*T;i++)dk[i]=bg-p[i]>thr?1:0;
+  // linhas horizontais: linha da grade = faixa em que quase toda a largura é escura
+  const hf=new Float32Array(T);for(let j=0;j<T;j++){let c=0,n=0;for(let i=Math.round(W*.12);i<W*.88;i++){n++;c+=dk[j*W+i]}hf[j]=c/n}
+  const acha=(arr,c0,lim)=>{let b=-1,bv=lim;for(let k=Math.max(0,c0-3*sc);k<=Math.min(arr.length-1,c0+3*sc);k++)if(arr[k]>bv){bv=arr[k];b=k}return b};
+  const eT=M*sc,eB=Math.round((M+bot-top)*sc);
+  let lt=acha(hf,eT,.55),lb=acha(hf,eB,.55);
+  const topIn=(lt<0?eT:lt)+Math.round(1.6*sc)+0,botIn=(lb<0?eB:lb)-Math.round(1.6*sc);
+  let t1=topIn,b0=botIn;if(lt>=0){while(t1<T&&hf[t1]>.4)t1++;t1+=2}if(lb>=0){while(b0>0&&hf[b0]>.4)b0--;b0-=2}
+  // linhas verticais (só nas linhas do meio da célula)
+  const vf=new Float32Array(W);for(let i=0;i<W;i++){let c=0,n=0;for(let j=t1;j<b0;j++){n++;c+=dk[j*W+i]}vf[i]=n>0?c/n:0}
+  const eL=M*sc,eR=Math.round((M+x1-x0)*sc);
+  let ll=acha(vf,eL,.6),lr=acha(vf,eR,.6),l1=(ll<0?eL:ll),r0=(lr<0?eR:lr);
+  if(ll>=0){l1=ll;while(l1<W&&vf[l1]>.4)l1++}l1+=2;if(lr>=0){r0=lr;while(r0>0&&vf[r0]>.4)r0--}r0-=2;
+  if(b0-t1<12||r0-l1<30)return{f:0,rect:[x0,x1,top,bot],ok:false};
+  // componentes: só conta traço de verdade (>= 30 px), ignora pontinhos e restos de linha
+  const lab=new Uint8Array(W*T),st=[];let kept=0;const areaI=(b0-t1)*(r0-l1);
+  for(let j=t1;j<b0;j++)for(let i=l1;i<r0;i++){const q=j*W+i;if(!dk[q]||lab[q])continue;
+    let n=0,mnx=i,mxx=i,mny=j,mxy=j;st.length=0;st.push(q);lab[q]=1;
+    while(st.length){const c=st.pop(),cx=c%W,cy=(c-cx)/W;n++;if(cx<mnx)mnx=cx;if(cx>mxx)mxx=cx;if(cy<mny)mny=cy;if(cy>mxy)mxy=cy;
+      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy;if(nx<l1||nx>=r0||ny<t1||ny>=b0)continue;const nq=ny*W+nx;if(dk[nq]&&!lab[nq]){lab[nq]=1;st.push(nq)}}}
+    const bw=mxx-mnx+1,bh=mxy-mny+1;
+    if(n<30)continue;if((bh<=8&&bw>=(r0-l1)*.7)||(bw<=8&&bh>=(b0-t1)*.8))continue;
+    kept+=n}
+  return{f:kept/areaI,ok:true,rect:[xa+l1/sc,xa+r0/sc,ya+t1/sc,ya+b0/sc]};
+}
+// devolve {ok,msg,linhas:[{k,ass,carg,nome,rA,rC}],anot}
 async function analisarFoto(src,nPre){
   try{
     const im=await carregaImg(src),k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
@@ -1321,26 +1359,37 @@ async function analisarFoto(src,nPre){
     }
     if(!achou)return{ok:false,msg:'Não encontrei as 4 marcas pretas dos cantos na foto. Fotografe a folha inteira, de frente e com boa luz (listas impressas antes desta versão não têm as marcas). Confira manualmente.'};
     if(melhor<.03)return{ok:false,msg:'Achei as marcas, mas não consegui alinhar a folha com o formulário. Fotografe a folha inteira, de frente, e confira manualmente.'};
-    const linhas=[];for(let r=0;r<NROWS;r++)linhas.push(linhaDe(H,r));
+    const linhas=[];
+    for(let r=0;r<NROWS;r++){const top=LTOP+r*LRH,bot=top+LRH,a=medirCelula(g,w,h,H,COLA[0],COLA[1],top,bot),c=medirCelula(g,w,h,H,COLC[0],COLC[1],top,bot);
+      // coluna NOME só importa nas linhas sem nome impresso (escrita à mão fora do pré-cadastro)
+      const n=r>=np?medirCelula(g,w,h,H,COLN[0],COLN[1],top,bot):{f:0};
+      linhas.push({k:r,ass:a.f,carg:c.f,nome:n.f,rA:a.rect,rC:c.rect})}
     // imagem anotada (conferência visual): contorno de cada célula de assinatura
     const an=document.createElement('canvas');an.width=w;an.height=h;const ax=an.getContext('2d');ax.drawImage(cv,0,0);
     return{ok:true,linhas,H,w,h,ax,an};
   }catch(e){return{ok:false,msg:'Não consegui analisar a foto ('+e.message+'). Confira manualmente.'}}
 }
-const T_ASS=.03,T_VAZIO=.012;
-function veredito(l){return l.ass>=T_ASS?'P':l.ass<=T_VAZIO?'A':'?'}
-function desenhaAnot(r,cls){ // cls: k -> cor
-  const ax=r.ax;ax.lineWidth=Math.max(2,r.w/400);
-  r.linhas.forEach(l=>{const c=cls[l.k];if(!c)return;const top=LTOP+l.k*LRH;
-    const pts=[[COLA[0],top],[COLA[1],top],[COLA[1],top+LRH],[COLA[0],top+LRH]].map(p=>aplicaH(r.H,p[0],p[1]));
-    ax.strokeStyle=c;ax.beginPath();pts.forEach((p,i)=>i?ax.lineTo(p[0],p[1]):ax.moveTo(p[0],p[1]));ax.closePath();ax.stroke()});
+const T_ASS=.010,T_VAZIO=.003; // fração da célula com tinta: >= T_ASS tem escrita, <= T_VAZIO vazia
+// Regra: Presente = assinatura E cargo preenchidos. Se um dos dois estiver vazio, Ausente (assinatura de um vizinho
+// pode invadir a célula do outro). Cargo já impresso no PDF não vale como escrita: só a assinatura conta.
+function veredito(l,cargoImpresso){
+  const e=v=>v>=T_ASS?1:v<=T_VAZIO?0:-1,a=e(l.ass),c=cargoImpresso?1:e(l.carg);
+  if(a===1&&c===1)return{v:'P',nota:''};
+  if(a===0||c===0)return{v:'A',nota:a===1?'assinou, mas sem cargo':c===1&&!cargoImpresso?'cargo sem assinatura':''};
+  return{v:'?',nota:''};
+}
+function desenhaAnot(r,cls){ // cls: k -> cor; desenha as células de assinatura e de cargo como foram medidas
+  const ax=r.ax;ax.lineWidth=Math.max(2,r.w/450);
+  const cx=(rc,top,bot)=>{const R=rc||[0,0,top,bot];return[[R[0],R[2]],[R[1],R[2]],[R[1],R[3]],[R[0],R[3]]].map(p=>aplicaH(r.H,p[0],p[1]))};
+  r.linhas.forEach(l=>{const c=cls[l.k];if(!c)return;
+    for(const rc of [l.rA,l.rC]){const pts=cx(rc);ax.strokeStyle=c;ax.beginPath();pts.forEach((p,i)=>i?ax.lineTo(p[0],p[1]):ax.moveTo(p[0],p[1]));ax.closePath();ax.stroke()}});
   return r.an.toDataURL('image/jpeg',.7);
 }
-let HV=null,hMarcas={},hExtras=[],hAuto=null,hSug={},hAnot='';
+let HV=null,hMarcas={},hExtras=[],hAuto=null,hSug={},hNota={},hAnot='';
 async function abrirH(id){
   try{
     const j=await hist('abrir',{id}),m=j.meta,conc=m.status==='concluida';
-    HV={id,j,conc};hMarcas={};j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});hExtras=[];hAuto=null;hSug={};hAnot='';
+    HV={id,j,conc};hMarcas={};j.participantes.forEach(p=>{if(p.pr)hMarcas[p.pid]=p.pr});hExtras=[];hAuto=null;hSug={};hNota={};hAnot='';
     desenharH();$('hbox').style.display='flex';
     if(j.foto&&!conc)lerFotoH();
   }catch(e){toast(e.message,1)}
@@ -1373,22 +1422,24 @@ async function lerFotoH(){
   hSug={};
   if(r.ok){
     const cls={};
-    pre.forEach((p,i)=>{const l=r.linhas[i],v=veredito(l);cls[i]=v==='P'?'#1a9a3a':v==='A'?'#d12':'#e69500';
+    hNota={};
+    pre.forEach((p,i)=>{const l=r.linhas[i],d=veredito(l,!!p.cargo),v=d.v;cls[i]=v==='P'?'#1a9a3a':v==='A'?'#d12':'#e69500';hNota[p.pid]=d.nota;
       if(!hMarcas[p.pid]&&v!=='?'){hMarcas[p.pid]=v;hSug[p.pid]=v}else if(!hMarcas[p.pid])hSug[p.pid]='?'});
     r.manu=[];const jaL=new Set(ps.filter(p=>p.extra&&p.linha).map(p=>p.linha));
-    for(let k=pre.length;k<NROWS;k++){const l=r.linhas[k];if((l.nome>=.02||l.ass>=T_ASS)&&!jaL.has(k+1)){r.manu.push({n:k+1,nome:l.nome,ass:l.ass});cls[k]='#2563eb'}}
+    for(let k=pre.length;k<NROWS;k++){const l=r.linhas[k];if((l.nome>=T_ASS||l.ass>=T_ASS||l.carg>=T_ASS)&&!jaL.has(k+1)){r.manu.push({n:k+1,nome:l.nome,ass:l.ass});cls[k]='#2563eb'}}
     hAnot=desenhaAnot(r,cls);
   }
   hAuto=r;desenharH();
 }
-function sugH(pid){const v=hSug[pid];if(!v)return'';return v==='P'?' <span class="pill c" title="Sugestão automática: há marca na assinatura. Confira na foto.">assinatura detectada</span>':v==='A'?' <span class="pill" style="background:#fde2e2;color:#a00" title="Sugestão automática: linha sem marca. Confira na foto.">sem marca</span>':' <span class="pill f" title="Pouca tinta. Confira na foto e marque.">incerto: confira</span>'}
+function sugH(pid){const v=hSug[pid],n=hNota[pid]||'';if(!v)return'';
+  return v==='P'?' <span class="pill c" title="Sugestão automática: assinatura e cargo preenchidos. Confira na foto.">assinatura + cargo</span>':v==='A'?' <span class="pill" style="background:#fde2e2;color:#a00" title="Sugestão automática: assinatura ou cargo vazio. Confira na foto.">'+(n||'sem marca')+'</span>':' <span class="pill f" title="Pouca tinta. Confira na foto e marque.">incerto: confira</span>'}
 function autoBoxH(){
   if(HV.conc||!HV.j.foto||!hAuto)return'';
   if(hAuto.carregando)return'<p class="hint">Lendo a foto...</p>';
   if(!hAuto.ok)return`<p class="hint" style="color:#a00">${esc(hAuto.msg)}</p>`;
   const n=Object.values(hSug),nP=n.filter(v=>v==='P').length,nA=n.filter(v=>v==='A').length,nI=n.filter(v=>v==='?').length;
-  return`<div class="extra"><b>Leitura automática da foto</b><br><small>Sugeriu ${nP} presente(s) (assinatura detectada) e ${nA} ausente(s) (linha sem marca)${nI?`, ${nI} para você decidir`:''}. O site só vê se há tinta na célula; não lê nomes nem confere a assinatura. <b>Confira na foto antes de concluir.</b></small>
-    ${hAnot?`<img class="foto" alt="Foto da lista com a leitura automática" src="${hAnot}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar"><small>Verde: assinatura detectada · Vermelho: sem marca · Laranja: incerto · Azul: escrita fora do pré-cadastro</small>`:''}
+  return`<div class="extra"><b>Leitura automática da foto</b><br><small>Sugeriu ${nP} presente(s) (assinatura e cargo preenchidos) e ${nA} ausente(s) (assinatura ou cargo vazio)${nI?`, ${nI} para você decidir`:''}. O site só vê se há tinta na célula; não lê nomes nem confere a assinatura. <b>Confira na foto antes de concluir.</b></small>
+    ${hAnot?`<img class="foto" alt="Foto da lista com a leitura automática" src="${hAnot}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar"><small>Verde: assinatura e cargo preenchidos · Vermelho: assinatura ou cargo vazio · Laranja: incerto · Azul: escrita fora do pré-cadastro</small>`:''}
     ${hAuto.manu&&hAuto.manu.length?`<div style="margin-top:8px"><b>Escrita à mão fora do pré-cadastro:</b> ${hAuto.manu.map(m=>`<div class="hfil" style="margin:6px 0 0"><span>Linha ${m.n}:</span><input id="hl${m.n}" placeholder="Nome e sobrenome da linha ${m.n}" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraLinha(${m.n})"><button class="small" onclick="addExtraLinha(${m.n})">Incluir como presente</button></div>`).join('')}<small>Se não for um nome (rabisco ou mancha), ignore a linha.</small></div>`:''}</div>`;
 }
 function addExtraLinha(n){const i=$('hl'+n),v=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(v.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome da linha '+n+'.',1);return}
