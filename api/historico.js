@@ -5,6 +5,8 @@
 //   abrir {id}                            -> detalhes (participantes e foto, se houver)
 //   foto {id, img}                        -> anexa a foto da lista assinada (JPEG, até ~700 KB)
 //   concluir {id, valor}                  -> marca como concluída (exige foto) ou volta para pendente
+//   presenca {id, marcas:{pid:'P'|'A'|''}, extras:[nome]} -> grava a conferência (presente/ausente) e pessoas não pré-cadastradas
+//   registros                             -> uma linha por pessoa x treinamento (listas concluídas) para filtro e Excel
 //   excluir {id}                          -> apaga a lista física do histórico
 // Chaves: hist:ID (meta), hist:ID:pt (participantes), hist:ID:ft (foto), zset "historico".
 const L = require('./_lib');
@@ -34,7 +36,7 @@ module.exports = async (req, res) => {
     if (!auth) return;
     if (!auth.dep) return L.enviar(res, 400, { erro: 'Departamento inválido' });
     const dep = auth.dep, id = String(b.id || '');
-    const precisaId = ['abrir', 'foto', 'concluir', 'excluir'].includes(b.acao);
+    const precisaId = ['abrir', 'foto', 'presenca', 'concluir', 'excluir'].includes(b.acao);
     let m0 = null;
     if (precisaId) {
       if (!L.ID_OK.test(id)) return L.enviar(res, 404, { erro: 'Lista não encontrada' });
@@ -87,7 +89,7 @@ module.exports = async (req, res) => {
       case 'abrir': {
         const [pt, ft] = await L.pipe([['HGETALL', `hist:${id}:pt`], ['GET', `hist:${id}:ft`]]);
         const participantes = Object.entries(L.pares(pt)).map(([pid, v]) => ({ id: pid, ...L.parse(v) })).sort((a, c) => (a.o || 0) - (c.o || 0))
-          .map(p => ({ nome: String(p.n || '').toUpperCase(), re: String(p.re || '').toUpperCase(), cc: String(p.cc || '').toUpperCase(), cargo: String(p.cargo || '').toUpperCase() }));
+          .map(p => ({ pid: p.id, nome: String(p.n || '').toUpperCase(), re: String(p.re || '').toUpperCase(), cc: String(p.cc || '').toUpperCase(), cargo: String(p.cargo || '').toUpperCase(), pr: p.pr || '', extra: !!p.x }));
         return L.enviar(res, 200, { ok: true, id, meta: m0, participantes, foto: ft || null });
       }
 
@@ -99,9 +101,66 @@ module.exports = async (req, res) => {
         return L.enviar(res, 200, { ok: true });
       }
 
+      case 'presenca': {
+        if (m0.status === 'concluida') return L.enviar(res, 400, { erro: 'Lista concluída: volte para pendente para alterar a conferência.' });
+        const pt = L.pares(await L.redis(['HGETALL', `hist:${id}:pt`]));
+        const marcas = b.marcas && typeof b.marcas === 'object' ? b.marcas : {};
+        const cmds = []; let maior = 0;
+        for (const [pid, v] of Object.entries(pt)) {
+          const p = L.parse(v) || {}; maior = Math.max(maior, p.o || 0);
+          const mk = marcas[pid];
+          if (mk === 'P' || mk === 'A') p.pr = mk; else if (mk === '') delete p.pr; else continue;
+          cmds.push(['HSET', `hist:${id}:pt`, pid, JSON.stringify(p)]);
+        }
+        const extras = (Array.isArray(b.extras) ? b.extras : []).slice(0, 30);
+        let add = 0;
+        for (const e of extras) {
+          const nome = L.nomeNorm(String((e && e.n) || e || '')).toUpperCase();
+          if (!L.nomeOk(nome)) continue;
+          const pid = 'x' + Date.now().toString(36) + add.toString(36) + Math.floor(Math.random() * 1296).toString(36);
+          cmds.push(['HSET', `hist:${id}:pt`, pid, JSON.stringify({ n: nome, re: '', cc: '', cargo: '', o: maior + 1 + add, x: 1, pr: 'P' })]);
+          add++;
+        }
+        if (cmds.length) await L.pipe(cmds);
+        return L.enviar(res, 200, { ok: true, adicionados: add });
+      }
+
+      case 'registros': {
+        const linhas = [];
+        const sit = (m, nome, re, cc, cargo, pr, extra, tipo, lid) => linhas.push({ lid, tipo, treinamento: m.treinamento || '', data: m.data || '', turma: m.turma || '', horario: m.horario || '', local: m.local || '', instrutor: m.instrutor || '', nome, re, cc, cargo, situacao: pr === 'P' ? 'PRESENTE' : 'AUSENTE', extra: !!extra });
+        const fis = (await L.redis(['ZREVRANGE', 'historico', 0, 299])) || [];
+        if (fis.length) {
+          const ms = await L.pipe(fis.map(i => ['GET', `hist:${i}`]));
+          const ok = fis.filter((i, k) => { const m = L.parse(ms[k]); return m && depDe(m) === dep && m.status === 'concluida'; });
+          const metas = fis.map((i, k) => L.parse(ms[k]));
+          const pts = ok.length ? await L.pipe(ok.map(i => ['HGETALL', `hist:${i}:pt`])) : [];
+          ok.forEach((i, k) => {
+            const m = metas[fis.indexOf(i)];
+            Object.values(L.pares(pts[k])).map(v => L.parse(v) || {}).sort((a, c) => (a.o || 0) - (c.o || 0))
+              .forEach(p => sit(m, String(p.n || '').toUpperCase(), String(p.re || '').toUpperCase(), String(p.cc || '').toUpperCase(), String(p.cargo || '').toUpperCase(), p.pr === 'P' ? 'P' : 'A', p.x, 'fisica', i));
+          });
+        }
+        const dig = (await L.redis(['ZREVRANGE', 'sessoes', 0, 199])) || [];
+        if (dig.length) {
+          const ms = await L.pipe(dig.map(i => ['GET', `sess:${i}`]));
+          const ok = dig.filter((i, k) => { const m = L.parse(ms[k]); return m && m.encerrada && depDe(m) === dep; });
+          const metas = dig.map((i, k) => L.parse(ms[k]));
+          const r = ok.length ? await L.pipe(ok.flatMap(i => [['HGETALL', `sess:${i}:pt`], ['HKEYS', `sess:${i}:sg`]])) : [];
+          ok.forEach((i, k) => {
+            const m = metas[dig.indexOf(i)], assin = new Set(r[k * 2 + 1] || []);
+            Object.entries(L.pares(r[k * 2])).map(([pid, v]) => [pid, L.parse(v) || {}]).sort((a, c) => (a[1].o || 0) - (c[1].o || 0))
+              .forEach(([pid, p]) => sit(m, String(p.n || '').toUpperCase(), String(p.re || '').toUpperCase(), String(p.cc || '').toUpperCase(), String(p.cargo || '').toUpperCase(), assin.has(pid) ? 'P' : 'A', false, 'digital', i));
+          });
+        }
+        linhas.sort((a, c) => String(c.data).localeCompare(String(a.data)) || a.nome.localeCompare(c.nome));
+        return L.enviar(res, 200, { ok: true, linhas: linhas.slice(0, 5000) });
+      }
+
       case 'concluir': {
         if (b.valor) {
           if (!(await L.redis(['EXISTS', `hist:${id}:ft`]))) return L.enviar(res, 400, { erro: 'Anexe a foto da lista assinada antes de concluir.' });
+          const pend = Object.values(L.pares(await L.redis(['HGETALL', `hist:${id}:pt`]))).filter(v => { const p = L.parse(v) || {}; return p.pr !== 'P' && p.pr !== 'A'; }).length;
+          if (pend) return L.enviar(res, 400, { erro: `Marque presente ou ausente em todas as linhas (faltam ${pend}).` });
           await L.redis(['SET', `hist:${id}`, JSON.stringify({ ...m0, status: 'concluida', concluida: Date.now() })]);
         } else {
           const m = { ...m0, status: 'pendente' }; delete m.concluida;
