@@ -933,10 +933,10 @@ const MARCAS=[{x:18,y:18,t:16},{x:578.5,y:17.5,t:11},{x:578.5,y:767.5,t:11},{x:1
 function desenharMarcas(pg,H,rgb){for(const m of MARCAS)pg.drawRectangle({x:m.x-m.t/2,y:H-m.y-m.t/2,width:m.t,height:m.t,color:rgb(0,0,0)})}
 // QR da lista física: leva à página de foto (foto.html?h=ID). Canto inferior direito da folha.
 function desenharQR(pg,hid,out,reg,rgb){
-  const url=new URL('foto.html?h='+hid,location.href).href,q=makeQR(url,1),n=q.n,quiet=3,tam=58,m=tam/(n+quiet*2),x0=534,y0=8; // nível de correção L: menos módulos, cada um maior e mais fácil de ler no papel
+  const url=new URL('foto.html?h='+hid,location.href).href,q=makeQR(url,1),n=q.n,quiet=3,tam=48,m=tam/(n+quiet*2),x0=522,y0=20; // nível de correção L: menos módulos, cada um maior e mais fácil de ler no papel
   pg.drawRectangle({x:x0,y:y0,width:tam,height:tam,color:rgb(1,1,1)});
   for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.dark(r,k))pg.drawRectangle({x:x0+(k+quiet)*m,y:y0+tam-(r+quiet+1)*m,width:m+.02,height:m+.02,color:rgb(0,0,0)});
-  pg.drawText('FOTO DA LISTA',{x:x0-1.5,y:y0+8,size:4.5,font:reg,color:rgb(0,0,0),rotate:PDFLib.degrees(90)});
+  pg.drawText('FOTO DA LISTA',{x:x0+tam+5.5,y:y0+8,size:4.5,font:reg,color:rgb(0,0,0),rotate:PDFLib.degrees(90)});
 }
 
 async function makePdf(){return buildPdf(lists.map(L=>({vals:valsDaLista(L),pessoas:pessoasUsadas(L),qr:(L.pre&&!L.sid&&L.hid)?L.hid:null})))}
