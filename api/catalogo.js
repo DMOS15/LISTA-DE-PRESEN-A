@@ -29,7 +29,8 @@ function validar(itens) {
     const id = Number.isInteger(x && x.id) ? x.id : out.length + 1;
     if (!nome || !isFinite(carga) || carga <= 0 || carga > 24) return null;
     const dep = /^[a-z0-9-]{1,20}$/.test(String((x && x.dep) || '')) ? x.dep : 'xi';
-    out.push({ id, nome, carga, dep });
+    const conteudo = String((x && x.conteudo) || '').trim().slice(0, 600);
+    out.push({ id, nome, carga, dep, conteudo });
   }
   return out;
 }
