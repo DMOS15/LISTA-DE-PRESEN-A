@@ -110,7 +110,7 @@ table.pg td.ck input,table.pg th.ck input{width:auto;margin:0}
 table.pg td.a{width:40px;text-align:center}
 table.pg td input[data-c]:not([type=checkbox]){border:0;border-radius:0;background:transparent;padding:6px 7px;font-size:13px}
 table.pg td input[data-c]{text-transform:uppercase}
-.list input:not([type=checkbox]):not([type=time]),.list textarea,.list select,#turma,#local,#catBody input,#instBody input,#newName,#newInst{text-transform:uppercase}
+.list input:not([type=checkbox]):not([type=time]),.list textarea,.list select,#turma,#local,#catBody input,#catBody textarea,#instBody input,#newName,#newInst{text-transform:uppercase}
 .pre{background:var(--crema);border:1px dashed var(--latte);border-radius:10px;padding:10px 14px}
 .pre label{display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:700;text-transform:none;font-variant:normal;letter-spacing:0;font-size:15px;margin:0}
 .pre input{width:20px;height:20px;accent-color:var(--doppio)}
@@ -143,6 +143,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
 #qrbox .in{background:var(--flat);border-radius:10px;padding:22px;max-width:420px;width:100%;text-align:center}
 #qrbox canvas{width:100%;max-width:340px;image-rendering:pixelated}
 #qrbox p{word-break:break-all;font-size:12px}
+#catBody textarea{width:100%;min-width:230px;min-height:44px;font:inherit;border:1px solid #cfd6df;border-radius:6px;padding:5px 7px;resize:vertical}
 </style>
 </head>
 <body>
@@ -160,10 +161,11 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
   <div class="grid">
     <div><label for="data">Data</label><input type="date" id="data"></div>
     <div><label for="inicio">Início da 1ª lista</label><input type="time" id="inicio" value="08:00"></div>
-    <div><label for="turma">Turma</label><input id="turma" placeholder="Ex.: A"></div>
+    <div><label for="turma">Turma</label><input id="turma" placeholder="Automático: SEMANA do ano"></div>
+    <div><label for="modelo">Modelo da lista</label><select id="modelo" onchange="save()"><option value="atual">Atual (FRM-01-032 rev. 0)</option><option value="novo">Novo (empresa e data por linha)</option></select></div>
     <div><label for="local">Local</label><input id="local" placeholder="Ex.: Sala de treinamento"></div>
   </div>
-  <p class="hint">Data, turma e local valem para todas as listas. Os horários das listas seguintes são calculados a partir do início e da carga horária de cada treinamento.</p>
+  <p class="hint">Data, turma e local valem para todas as listas. A turma é preenchida sozinha com a semana do ano (ex.: SEMANA 49); você pode trocar. Os horários das listas seguintes são calculados a partir do início e da carga horária de cada treinamento.</p>
   <div class="pre" style="margin-top:12px"><label><input type="checkbox" id="preGeral" onchange="setPreGeral(this.checked)"><span>Pré-registrar os participantes (vale para todas as listas)</span></label><small>Marque para digitar os nomes de cada lista: eles saem impressos no PDF, a lista é salva em Presença física (com QR e marcas para ler a foto) e libera a assinatura digital. Desmarcado, o PDF sai só com o cabeçalho.</small></div>
 </section>
 
@@ -187,7 +189,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
 <iframe id="prev" title="Pré-visualização"></iframe>
 </div>
 <div id="v-cad" style="display:none">
-<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px"><a class="small primary" href="manual.html" target="_blank" rel="noopener" style="text-decoration:none;padding:8px 16px;border-radius:8px;font-weight:700">📖 Ver manual</a><span class="hint" style="margin:0">Guia completo de todas as ferramentas do site e de como usar cada uma (dá para imprimir ou salvar em PDF).</span></div>
+<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px"><a class="small primary" href="manual.html" target="_blank" rel="noopener" style="text-decoration:none;padding:8px 16px;border-radius:8px;font-weight:700;background:#403a33;color:#fff">📖 Ver manual</a><span class="hint" style="margin:0">Guia completo de todas as ferramentas do site e de como usar cada uma (dá para imprimir ou salvar em PDF).</span></div>
 <section class="card" id="s1">
   <div class="sh"><span class="num">1</span><h2>Treinamentos e carga horária</h2>
     <span class="chip" id="syncChip">Cadastro oficial</span>
@@ -196,7 +198,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
     <button class="small" onclick="exportCat()">Exportar</button>
     <button class="small" onclick="$('imp').click()">Importar</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
   <div class="filt"><label for="catDepF">Departamento</label><select id="catDepF"></select></div>
-  <div class="tw"><table><thead><tr><th>#</th><th>Treinamento</th><th>Carga horária (h)</th><th>Departamento</th><th></th></tr></thead><tbody id="catBody"></tbody></table></div>
+  <div class="tw"><table><thead><tr><th>#</th><th>Treinamento</th><th>Carga horária (h)</th><th>Departamento</th><th>Conteúdo do treinamento</th><th></th></tr></thead><tbody id="catBody"></tbody></table></div>
   <div class="add">
     <input class="nm" id="newName" placeholder="Nome do novo treinamento">
     <input class="ch" id="newCarga" inputmode="decimal" placeholder="Carga (ex.: 0,5)">
@@ -431,9 +433,9 @@ function saveCat(mark){
   if(mark!==false&&apiOn){clearTimeout(pubTimer);pubTimer=setTimeout(()=>doPublish(false),1500)}
 }
 function updateSync(){const u=$('undoBtn');if(u)u.style.display=apiOn?'':'none';const c=$('syncChip');if(!c)return;c.textContent=publishing?'Publicando...':dirty?'Alterações não publicadas':'Cadastro oficial';c.className='chip'+(dirty||publishing?' warn':'')}
-function cleanCat(a){return a.map((x,i)=>({id:x.id!=null?x.id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi'})).filter(x=>x.nome&&x.carga!=null)}
-const catHash=a=>JSON.stringify(a.map(x=>[x.nome,x.carga,x.dep||'xi']));
-function catJson(){return JSON.stringify(catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep})),null,1)}
+function cleanCat(a){return a.map((x,i)=>({id:x.id!=null?x.id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi',conteudo:String(x.conteudo||'').trim().slice(0,600)})).filter(x=>x.nome&&x.carga!=null)}
+const catHash=a=>JSON.stringify(a.map(x=>[x.nome,x.carga,x.dep||'xi',x.conteudo||'']));
+function catJson(){return JSON.stringify(catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep,conteudo:t.conteudo||''})),null,1)}
 function applyRemote(cl,h){
   catalog=cl;uid=Math.max(1,...cl.map(x=>x.id+1));dirty=false;
   try{localStorage.setItem(KD,'');localStorage.setItem(KH,h)}catch(e){}
@@ -477,7 +479,7 @@ async function doPublish(manual){
   }
   declined=false;publishing=true;updateSync();
   try{
-    const r=await fetch('api/catalogo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha,itens:catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep}))})});
+    const r=await fetch('api/catalogo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha,itens:catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep,conteudo:t.conteudo||''}))})});
     if(r.status===401){try{sessionStorage.removeItem('senha-edicao')}catch(e){}declined=true;toast('Senha incorreta. Nada foi publicado.',1)}
     else if(!r.ok){toast('Não consegui publicar agora. Tente de novo.',1)}
     else{
@@ -513,11 +515,12 @@ async function publishCat(){
 }
 function renderCat(){
   const b=$('catBody'),f=$('catDepF').value,rows=catalog.filter(t=>!f||t.dep===f);
-  if(!rows.length){b.innerHTML='<tr><td colspan="5" class="empty">Nenhum treinamento'+(f?' neste departamento':' cadastrado')+'. Adicione abaixo.</td></tr>'}
+  if(!rows.length){b.innerHTML='<tr><td colspan="6" class="empty">Nenhum treinamento'+(f?' neste departamento':' cadastrado')+'. Adicione abaixo.</td></tr>'}
   else b.innerHTML=rows.map((t,i)=>`<tr data-id="${t.id}"><td class="n">${i+1}</td>
     <td><input data-k="nome" value="${esc(t.nome)}" aria-label="Nome do treinamento"></td>
     <td class="c"><input data-k="carga" inputmode="decimal" value="${fmtNum(t.carga)}" aria-label="Carga horária"></td>
     <td class="c"><select data-k="dep" aria-label="Departamento">${depOpts(t.dep)}</select></td>
+    <td><textarea data-k="conteudo" rows="2" maxlength="600" placeholder="O que será tratado neste treinamento" aria-label="Conteúdo do treinamento">${esc(t.conteudo||'')}</textarea></td>
     <td class="a"><button class="icon danger" title="Excluir" onclick="delTraining(${t.id})">✕</button></td></tr>`).join('');
   $('cTrain').textContent=catalog.length;
 }
@@ -527,6 +530,7 @@ $('catBody').addEventListener('input',e=>{
   const k=e.target.dataset.k;
   if(k==='dep'){t.dep=e.target.value;saveCat();refreshSelects();renderCat();return}
   if(k==='nome'){up(e.target);t.nome=e.target.value}
+  else if(k==='conteudo'){up(e.target);t.conteudo=e.target.value.slice(0,600)}
   else{const n=parseNum(e.target.value);if(n!=null)t.carga=n}
   saveCat();refreshSelects();
 });
@@ -560,7 +564,7 @@ $('imp').addEventListener('change',async e=>{
   try{
     const a=JSON.parse(await f.text());
     if(!Array.isArray(a))throw 0;
-    const cl=a.map((x,i)=>({id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi'})).filter(x=>x.nome&&x.carga!=null);
+    const cl=a.map((x,i)=>({id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi',conteudo:String(x.conteudo||'').trim().slice(0,600)})).filter(x=>x.nome&&x.carga!=null);
     if(!cl.length)throw 0;
     if(!confirm('Substituir os '+catalog.length+' treinamentos atuais por '+cl.length+' do arquivo?'))return;
     catalog=cl;uid=cl.length+1;saveCat();lists.forEach(l=>{l.tid=null;l.nome='';l.carga=null});renderCat();renderLists();toast('Cadastro importado.');
@@ -835,29 +839,38 @@ function copyFirst(k){
 }
 function clearAll(){
   if(!confirm('Limpar todas as listas (treinamentos, horários, instrutores)? O cadastro de treinamentos é mantido.'))return;
-  ['data','turma','local'].forEach(i=>$(i).value='');$('inicio').value='08:00';
+  ['data','turma','local'].forEach(i=>$(i).value='');turmaManual=false;autoTurma();$('inicio').value='08:00';
   lists=[newList()];$('qty').value=1;renderLists();updateChips();save();
   const pv=$('prev');if(pv.src&&pv.src.startsWith('blob:'))URL.revokeObjectURL(pv.src);pv.removeAttribute('src');pv.style.display='none';
 }
 function updateChips(){$('cDate').textContent=$('data').value?fmtDate($('data').value):'sem data'}
 function up(el){const a=el.selectionStart,b=el.selectionEnd;el.value=el.value.toLocaleUpperCase('pt-BR');try{el.setSelectionRange(a,b)}catch(e){}}
-['data','turma','local'].forEach(id=>$(id).addEventListener('input',()=>{if(id!=='data')up($(id));updateChips();save()}));
+const MODELO_PADRAO='atual'; // trocar para 'novo' quando a nova lista for aprovada
+let turmaManual=false;
+const modeloAtual=()=>{const e=document.getElementById('modelo');return e&&e.value==='novo'?'novo':'atual'};
+function semanaAno(d){ // semana do ano (ISO 8601: segunda a domingo); no começo de janeiro recomeça em 1
+  const iso=x=>{const t=new Date(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())),dw=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-dw+3);const j=new Date(Date.UTC(t.getUTCFullYear(),0,4));return 1+Math.round(((t-j)/864e5-3+((j.getUTCDay()+6)%7))/7)};
+  const w=iso(d);if(d.getMonth()===0&&w>=52)return 1;if(d.getMonth()===11&&w===1)return iso(new Date(d.getFullYear(),11,28));return w;
+}
+function semanaTxt(ds){const d=ds?new Date(ds+'T12:00:00'):new Date();return 'SEMANA '+semanaAno(d)}
+function autoTurma(){if(!turmaManual)$('turma').value=semanaTxt($('data').value)}
+['data','turma','local'].forEach(id=>$(id).addEventListener('input',()=>{if(id!=='data')up($(id));if(id==='turma'){turmaManual=!!$('turma').value.trim();if(!turmaManual)autoTurma()}if(id==='data')autoTurma();updateChips();save()}));
 
 /* ---------- salvar / carregar estado ---------- */
-function save(){try{localStorage.setItem(KS,JSON.stringify({data:$('data').value,turma:$('turma').value,local:$('local').value,inicio:$('inicio').value,pre:preAtual(),lists}))}catch(e){}}
+function save(){try{localStorage.setItem(KS,JSON.stringify({modelo:modeloAtual(),turmaManual,data:$('data').value,turma:$('turma').value,local:$('local').value,inicio:$('inicio').value,pre:preAtual(),lists}))}catch(e){}}
 function load(){
   loadDeps();loadCat();renderCat();loadInstr();renderInstr();
   try{
     const s=JSON.parse(localStorage.getItem(KS)||'null');
     if(s&&Array.isArray(s.lists)&&s.lists.length){
       $('preGeral').checked=s.pre!=null?!!s.pre:s.lists.some(l=>l.pre);
-      $('data').value=s.data||'';$('turma').value=s.turma||'';$('local').value=s.local||'';$('inicio').value=s.inicio||'08:00';
+      $('data').value=s.data||'';$('turma').value=s.turma||'';turmaManual=s.turmaManual!=null?!!s.turmaManual:!!s.turma;autoTurma();$('modelo').value=s.modelo==='novo'?'novo':MODELO_PADRAO;$('local').value=s.local||'';$('inicio').value=s.inicio||'08:00';
       lists=s.lists.map(l=>{const o={...newList(),...l};o.pre=preAtual();if(!l.dep||!deps.some(d=>d.id===l.dep))o.dep=deps.some(d=>d.id==='xi')?'xi':curDep;if(!Array.isArray(l.pessoas))o.pessoas=padRows(parseNomes(l.nomes).map(p=>({...p,on:true})));else padRows(o.pessoas,1);delete o.nomes;return o});reconcileInstr();
       lists.forEach(l=>{if(l.tid!=null){const t=catalog.find(x=>x.id===l.tid);if(!t){l.tid=null;l.nome='';l.carga=null}else l.nome=t.nome}});
       $('qty').value=lists.length;renderLists();updateChips();return;
     }
   }catch(e){}
-  lists=[newList()];renderLists();updateChips();
+  lists=[newList()];autoTurma();$('modelo').value=MODELO_PADRAO;renderLists();updateChips();
 }
 
 /* ---------- PDF ---------- */
@@ -867,6 +880,30 @@ const POS={
   instrutor:{x:115,y:202.1,max:552},extra:{x:162,y:218.5,max:552}
 };
 const ROW0=245.8,RH=17.52,NROWS=30;
+const GEOS={atual:{COLN:[58.5,200.5],COLC:[292,434.5],COLA:[434.5,555.5],LTOP:244.8,LRH:17.52,ROW0:245.8,RH:17.52},
+  novo:{COLN:[59,215],COLC:[285,385],COLA:[440,556],LTOP:258,LRH:16.6,ROW0:258,RH:16.6}};
+// Modelo novo da lista (proposta): faixa superior em branco (o Qualys preenche), campos + conteúdo do treinamento,
+// colunas Nº, NOME, EMPRESA, CARGO, DATA, ASSINATURA. Desenhado por código (sem o PDF-modelo antigo).
+function desenharNovo(pg,H,v,bold,reg,rgb){
+  const k=rgb(0,0,0),X0=37.5,X1=556,Y=y=>H-y,ln=(x0,y0,x1,y1,t)=>pg.drawLine({start:{x:x0,y:Y(y0)},end:{x:x1,y:Y(y1)},thickness:t||.6,color:k});
+  const BT=116,BB=240,HR=258,cols=[37.5,59,215,285,385,440,556];
+  ln(X0,BT,X1,BT,.9);ln(X0,BT,X0,HR+30*16.6,.9);ln(X1,BT,X1,HR+30*16.6,.9);ln(X0,BB,X1,BB,.9);
+  const fit=(f,t,w,sz)=>{while(sz>5&&f.widthOfTextAtSize(t,sz)>w)sz-=.25;return sz};
+  const campo=(rot,val,x,y,max)=>{pg.drawText(rot,{x,y:Y(y),size:8.5,font:bold,color:k});const t=String(val||'').replace(/[\r\n]+/g,' ');if(!t)return;const xv=x+bold.widthOfTextAtSize(rot,8.5)+4;pg.drawText(t,{x:xv,y:Y(y),size:fit(bold,t,max-xv,8.5),font:bold,color:k})};
+  campo('TREINAMENTO:',v.treinamento,47,131,552);campo('HORÁRIO:',v.horario,47,147,380);campo('TURMA:',v.turma,400,147,552);
+  campo('LOCAL:',v.local,47,163,380);campo('CARGA HORÁRIA:',v.carga,400,163,552);campo('INSTRUTOR:',v.instrutor,47,179,552);
+  pg.drawText('CONTEÚDO DO TREINAMENTO:',{x:47,y:Y(195),size:8.5,font:bold,color:k});
+  const xc=47+bold.widthOfTextAtSize('CONTEÚDO DO TREINAMENTO:',8.5)+4,wc=551-xc,txt=String(v.conteudo||'').replace(/[\r\n\t]+/g,' ').trim();
+  if(txt){let sz=7.5,lin;for(;;){lin=[];let at='';for(const w of txt.split(/\s+/)){const t=at?at+' '+w:w;if(reg.widthOfTextAtSize(t,sz)>wc&&at){lin.push(at);at=w}else at=t}lin.push(at);if(lin.length<=3||sz<=5.5)break;sz-=.5}
+    lin.slice(0,3).forEach((t,i)=>pg.drawText(t,{x:xc,y:Y(195+i*9),size:sz,font:reg,color:k}))}
+  ln(X0,222,X1,222,.6);campo('CONTEÚDO ADICIONAL:',v.extra,47,234,552);
+  ln(X0,HR,X1,HR,.9);
+  ['NOME','EMPRESA','CARGO','DATA','ASSINATURA'].forEach((t,i)=>{const a=cols[i+1],b=cols[i+2];pg.drawText(t,{x:(a+b)/2-bold.widthOfTextAtSize(t,8)/2,y:Y(BB+12.2),size:8,font:bold,color:k})});
+  for(let r=1;r<=30;r++)ln(X0,HR+r*16.6,X1,HR+r*16.6,.5);
+  for(const x of cols.slice(1,-1))ln(x,BB,x,HR+30*16.6,.5);
+  ln(X0,806,X1,806,.5);
+  pg.drawText('VALIDADORES: ELABORADO POR - LARISSA ALVES - 12/12/2023, VERIFICADO POR - ESTELA MARCHIORE - 12/12/2023, APROVADO POR - TAINA FALLEIROS   - 14/12/2023',{x:X0,y:Y(816),size:5.4,font:reg,color:k});
+}
 function parseNomes(s){
   const r=String(s||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>{
     const c=(x.includes('\t')?x.split('\t'):x.includes(';')?x.split(';'):[x]).map(y=>y.trim());
@@ -875,9 +912,10 @@ function parseNomes(s){
   if(r.length&&/^nome$/i.test(r[0].nome))r.shift();
   return r;
 }
+function valsMeta(m){return{treinamento:m.treinamento,data:m.data?fmtDate(m.data):'',turma:m.turma,horario:m.horario,carga:m.carga,local:m.local,instrutor:m.instrutor,extra:m.extra,conteudo:m.conteudo||''}}
 function valsDaLista(L){
   const f=fim(L);
-  const v={treinamento:L.nome,data:fmtDate($('data').value),turma:$('turma').value.trim(),horario:L.inicio&&f?`${L.inicio} às ${f}`:'',carga:fmtCarga(L.carga),local:$('local').value.trim(),instrutor:L.instrutor.trim(),extra:L.extra.trim()};
+  const v={treinamento:L.nome,data:fmtDate($('data').value),turma:$('turma').value.trim(),horario:L.inicio&&f?`${L.inicio} às ${f}`:'',carga:fmtCarga(L.carga),local:$('local').value.trim(),instrutor:L.instrutor.trim(),extra:L.extra.trim(),conteudo:((catalog.find(t=>t.id===L.tid)||{}).conteudo||'').trim()};
   Object.keys(v).forEach(k=>{v[k]=String(v[k]||'').toLocaleUpperCase('pt-BR')});return v;
 }
 function pngBytes(d){const s=atob(String(d).split(',')[1]||''),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
@@ -892,35 +930,39 @@ async function buildPdf(items){
   for(const it of items){
     const ps=it.pessoas||[],paginas=Math.max(1,Math.ceil(ps.length/NROWS));
     for(let p=0;p<paginas;p++){
-      const[pg]=await out.copyPages(src,[0]);out.addPage(pg);const H=pg.getHeight();
-      for(const k in POS){
+      const novo=it.modelo==='novo',G=novo?GEOS.novo:GEOS.atual;let pg,H;
+      if(novo){pg=out.addPage([595.2,841.8]);H=841.8;desenharNovo(pg,H,it.vals,bold,reg,rgb)}
+      else{[pg]=await out.copyPages(src,[0]);out.addPage(pg);H=pg.getHeight()}
+      if(!novo)for(const k in POS){
         const t=(it.vals[k]||'').replace(/[\r\n]+/g,' ');if(!t)continue;
         const q=POS[k];const size=ajusta(bold,t,q.max-q.x,8.5);
         pg.drawText(t,{x:q.x,y:H-q.y,size,font:bold,color:preto});
       }
-      if(paginas>1){ // "Página n de m"
+      if(!novo&&paginas>1){ // "Página n de m"
         pg.drawRectangle({x:526,y:H-112,width:36,height:11,color:branco});
         pg.drawText(`${p+1} de ${paginas}`,{x:528.7,y:H-108.3,size:8,font:bold,color:preto});
       }
       for(let k=0;k<NROWS;k++){
-        const idx=p*NROWS+k,top=ROW0+k*RH;
-        if(p>0){
+        const idx=p*NROWS+k,top=G.ROW0+k*G.RH;
+        if(novo){if(p===0||idx<ps.length){const n=String(idx+1);pg.drawText(n,{x:48.25-reg.widthOfTextAtSize(n,8)/2,y:H-(top+10.2),size:8,font:reg,color:preto})}}
+        else if(p>0){
           pg.drawRectangle({x:40.5,y:H-(top+RH-1.2),width:15,height:RH-2.4,color:branco});
           if(idx<ps.length){const n=String(idx+1);pg.drawText(n,{x:48.6-reg.widthOfTextAtSize(n,8)/2,y:H-(top+10.4),size:8,font:reg,color:preto})}
         }
         const pe=ps[idx];if(!pe)continue;
         const base=H-(top+10.4);
-        const campos=[[normNome(pe.nome),62,198],[normNome(pe.re),203,240],[normNome(pe.cc),244,291],[normNome(pe.cargo),295,432]];
+        const campos=novo?[[normNome(pe.nome),62,212],[normNome(pe.cargo),288,382]]:[[normNome(pe.nome),62,198],[normNome(pe.re),203,240],[normNome(pe.cc),244,291],[normNome(pe.cargo),295,432]];
         for(const[t0,x0,x1]of campos){
           const t=String(t0||'').replace(/[\r\n\t]+/g,' ');if(!t)continue;
           pg.drawText(t,{x:x0,y:base,size:ajusta(reg,t,x1-x0,8),font:reg,color:preto});
         }
-        if(!pe.img&&pe.sit){pg.drawText(pe.sit,{x:441,y:base,size:7.5,font:bold,color:pe.sit==='PRESENTE'?rgb(.1,.45,.2):rgb(.7,.1,.1)})}
+        if(novo&&pe.img&&it.vals.data)pg.drawText(it.vals.data,{x:388,y:base,size:7.5,font:reg,color:preto});
+        if(!pe.img&&pe.sit){pg.drawText(pe.sit,{x:novo?444:441,y:base,size:7.5,font:bold,color:pe.sit==='PRESENTE'?rgb(.1,.45,.2):rgb(.7,.1,.1)})}
         if(pe.img){
           try{
             const im=await out.embedPng(pngBytes(pe.img));
-            const bw=115,bh=15,s=Math.min(bw/im.width,bh/im.height),w=im.width*s,h=im.height*s;
-            pg.drawImage(im,{x:437+(bw-w)/2,y:H-(top+1.3+bh)+(bh-h)/2,width:w,height:h});
+            const bw=novo?108:115,bh=15,s=Math.min(bw/im.width,bh/im.height),w=im.width*s,h=im.height*s;
+            pg.drawImage(im,{x:(novo?443:437)+(bw-w)/2,y:H-(top+1.3+bh)+(bh-h)/2,width:w,height:h});
           }catch(e){}
         }
       }
@@ -945,7 +987,7 @@ function desenharQR(pg,hid,out,reg,rgb){
   for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.dark(r,k))pg.drawRectangle({x:x0+(k+quiet)*m,y:y0+tam-(r+quiet+1)*m,width:m+.02,height:m+.02,color:rgb(0,0,0)});
 }
 
-async function makePdf(){return buildPdf(lists.map(L=>({vals:valsDaLista(L),pessoas:pessoasUsadas(L),qr:(L.pre&&!L.sid&&L.hid)?L.hid:null})))}
+async function makePdf(){return buildPdf(lists.map(L=>({modelo:modeloAtual(),vals:valsDaLista(L),pessoas:pessoasUsadas(L),qr:(L.pre&&!L.sid&&L.hid)?L.hid:null})))}
 function msgReg(rg,base){
   if(!rg.total)return base;
   if(rg.ok===rg.total)return base+` ${rg.ok} lista(s) salva(s) em Presença física (cada uma com QR para a foto).`;
@@ -1063,7 +1105,7 @@ function initDigital(){
   if(logado){$('depAtualNome').textContent=depNome(depAtual);isH()?loadHist():loadSessions()}
 }
 /* ---------- abrir lista digital a partir de uma lista ---------- */
-function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,data:$('data').value,turma:v.turma,local:v.local,horario:v.horario,carga:v.carga,instrutor:v.instrutor,extra:v.extra}}
+function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,data:$('data').value,turma:v.turma,local:v.local,horario:v.horario,carga:v.carga,instrutor:v.instrutor,extra:v.extra,conteudo:v.conteudo,modelo:modeloAtual()==='novo'?'novo':''}}
 async function openDigital(i){
   const L=lists[i];
   if(L.tid==null&&!L.nome){toast('Selecione o treinamento desta lista primeiro.',1);return}
@@ -1150,7 +1192,7 @@ async function pdfSessao(id){
   try{
     toast('Gerando PDF assinado...');
     const j=await gestao('abrir',{id}),m=j.meta;
-    const items=[{vals:{treinamento:m.treinamento,data:m.data?fmtDate(m.data):'',turma:m.turma,horario:m.horario,carga:m.carga,local:m.local,instrutor:m.instrutor,extra:m.extra},
+    const items=[{vals:valsMeta(m),modelo:m.modelo,
       pessoas:j.participantes.map(p=>({nome:p.nome,re:p.re,cc:p.cc,cargo:p.cargo,img:p.assinatura&&p.assinatura.img}))}];
     const bytes=await buildPdf(items),a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
@@ -1235,9 +1277,9 @@ function montaZip(arqs){ // arqs: [{nome, dados:Uint8Array}]
 function nomeArq(t){return String(t||'').replace(/[\\\/:*?"<>|\r\n\t]+/g,'-').replace(/\s+/g,' ').trim().slice(0,90)||'sem nome'}
 async function pdfBackup(x){ // bytes do PDF de uma lista do histórico (física: com PRESENTE/AUSENTE e foto; digital: com assinaturas)
   const fis=x.tipo==='fisica',j=fis?await hist('abrir',{id:x.id}):await gestao('abrir',{id:x.id}),m=j.meta,conc=m.status==='concluida';
-  const vals={treinamento:m.treinamento,data:m.data?fmtDate(m.data):'',turma:m.turma,horario:m.horario,carga:m.carga,local:m.local,instrutor:m.instrutor,extra:m.extra};
+  const vals=valsMeta(m);
   const pessoas=fis?j.participantes.map(p=>({nome:p.nome,re:p.re,cc:p.cc,cargo:p.cargo,sit:conc?(p.pr==='P'?'PRESENTE':p.pr==='A'?'AUSENTE':''):''})):j.participantes.map(p=>({nome:p.nome,re:p.re,cc:p.cc,cargo:p.cargo,img:p.assinatura&&p.assinatura.img}));
-  return buildPdf([{vals,pessoas,foto:fis?j.foto:null}]);
+  return buildPdf([{vals,modelo:m.modelo,pessoas,foto:fis?j.foto:null}]);
 }
 async function baixarBackup(){
   const f=histFiltrado();if(!f.length){toast('Nenhuma lista com esse filtro para baixar.',1);return}
@@ -1292,7 +1334,8 @@ const PART_NOME=new Set(['DE','DA','DO','DAS','DOS','E']);
 function nomeCurto(n){const w=String(n||'').trim().split(/\s+/).filter(Boolean);if(w.length<2)return w.join(' ');let u=w.length-1;while(u>1&&PART_NOME.has(w[u]))u--;return w[0]+' '+w[u]}
 
 // ===== Leitura da foto: marcas de canto -> alinhamento -> tinta por linha (não interpreta letra) =====
-const COLN=[58.5,200.5],COLC=[292,434.5],COLA=[434.5,555.5],LTOP=244.8,LRH=17.52;
+let COLN=GEOS.atual.COLN,COLC=GEOS.atual.COLC,COLA=GEOS.atual.COLA,LTOP=GEOS.atual.LTOP,LRH=GEOS.atual.LRH;
+function setGeo(m){const g=GEOS[m==='novo'?'novo':'atual'];COLN=g.COLN;COLC=g.COLC;COLA=g.COLA;LTOP=g.LTOP;LRH=g.LRH}
 function carregaImg(src){return new Promise((ok,err)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>err(new Error('foto ilegível'));im.src=src})}
 function binar(g,w,h,R,k){ // pixel escuro = bem mais escuro que a média local
   const W1=w+1,I=new Float64Array(W1*(h+1));
@@ -1500,6 +1543,7 @@ function desenharH(){
 }
 // Leitura automática: sugere Presente/Ausente pela tinta na célula de assinatura; quem confirma é o usuário.
 async function lerFotoH(manual){
+  setGeo((HV.j.meta||{}).modelo);
   const id=HV.id,ps=HV.j.participantes,pre=ps.filter(p=>!p.extra);
   hAuto={carregando:true};desenharH();
   let r;
@@ -1582,7 +1626,7 @@ $('fotoIn').addEventListener('change',async e=>{
 async function pdfHist(id){
   try{
     toast('Gerando PDF...');const j=await hist('abrir',{id}),m=j.meta;
-    const items=[{vals:{treinamento:m.treinamento,data:m.data?fmtDate(m.data):'',turma:m.turma,horario:m.horario,carga:m.carga,local:m.local,instrutor:m.instrutor,extra:m.extra},pessoas:j.participantes,qr:m.status==="concluida"?null:id}];
+    const items=[{vals:valsMeta(m),modelo:m.modelo,pessoas:j.participantes,qr:m.status==="concluida"?null:id}];
     const bytes=await buildPdf(items),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
     a.download=('Lista - '+(m.treinamento||'treinamento')+(m.data?' '+fmtDate(m.data).replace(/\//g,'-'):'')+'.pdf').replace(/[\\\/:*?"<>|]/g,'-');
     document.body.appendChild(a);a.click();a.remove();toast('PDF gerado.');
