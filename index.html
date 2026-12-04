@@ -151,7 +151,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
   <div class="t"><h1>Gerador de Lista de Presença</h1><p>Registro de Treinamento · FRM-01-032</p></div>
   <div class="chips"><span class="chip"><b id="cLists">0</b> listas</span><span class="chip"><b id="cDate">—</b></span><span class="chip"><b id="cTrain">0</b> treinamentos</span><span class="chip"><b id="cInstr">0</b> instrutores</span></div>
 </header>
-<nav class="tabs"><button id="tabG" class="on" onclick="showTab('gerar')">Gerar listas</button><button id="tabC" onclick="showTab('cad')">Cadastros</button><button id="tabD" onclick="showTab('digital')">Presença digital<span class="dot" id="tabDn"></span></button><button id="tabH" onclick="showTab('hist')">Histórico</button></nav>
+<nav class="tabs"><button id="tabG" class="on" onclick="showTab('gerar')">Gerar listas</button><button id="tabC" onclick="showTab('cad')">Cadastros</button><button id="tabD" onclick="showTab('digital')">Presença digital<span class="dot" id="tabDn"></span></button><button id="tabF" onclick="showTab('fis')">Presença física<span class="dot" id="tabFn"></span></button><button id="tabH" onclick="showTab('hist')">Histórico</button></nav>
 
 <main>
 <div id="v-gerar">
@@ -263,9 +263,9 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
     </div>
     <div id="blocoDig"><p class="hint" style="margin:0 0 12px">Para criar uma lista digital, marque <b>Pré-registrar os participantes</b> na lista (aba <b>Gerar listas</b>), digite os nomes e clique em <b>Abrir para assinatura digital</b>. Quem assina usa o link ou o QR code, sem PIN. Ao encerrar a lista, ela vai para o <b>Histórico</b>.</p>
     <div id="sessBox"></div></div>
-    <div id="blocoHist" style="display:none"><p class="hint" style="margin:0 0 12px">Aqui ficam as listas <b>digitais encerradas</b> e as listas <b>físicas</b> (impressas com participantes). A lista física fica <b>pendente</b> até você anexar a foto da lista assinada e conferir. Cada departamento vê só as suas.</p>
-      <div class="hfil"><button class="small on" id="hvL" onclick="hVista('listas')">Listas</button><button class="small" id="hvR" onclick="hVista('reg')">Registros por pessoa</button></div>
-      <div id="hListas"><div class="hfil"><input type="search" id="hBusca" placeholder="Buscar treinamento, instrutor, turma..." oninput="renderHist()">
+    <div id="blocoHist" style="display:none"><p class="hint" id="hFisHint" style="margin:0 0 12px;display:none">Listas <b>impressas aguardando a foto</b>. Cada lista impressa tem um <b>QR code no canto inferior</b>: leia com o celular, tire a foto da lista assinada e envie. Pelo computador, clique em <b>Foto pelo celular (QR)</b> no cartão. Depois confira os presentes e conclua; a lista vai para o <b>Histórico</b>.</p><p class="hint" id="hHistHint" style="margin:0 0 12px">Aqui ficam as listas <b>digitais encerradas</b> e as listas <b>físicas</b> (impressas com participantes). A lista física fica <b>pendente</b> até você anexar a foto da lista assinada e conferir. Cada departamento vê só as suas.</p>
+      <div class="hfil" id="hvRow"><button class="small on" id="hvL" onclick="hVista('listas')">Listas</button><button class="small" id="hvR" onclick="hVista('reg')">Registros por pessoa</button></div>
+      <div id="hListas"><div class="hfil" id="hFilRow"><input type="search" id="hBusca" placeholder="Buscar treinamento, instrutor, turma..." oninput="renderHist()">
         <button class="small on" data-hf="todas" onclick="hFiltro('s','todas',this)">Todas</button><button class="small" data-hf="pendente" onclick="hFiltro('s','pendente',this)">Pendentes</button><button class="small" data-hf="concluida" onclick="hFiltro('s','concluida',this)">Concluídas</button>
         <button class="small on" data-hf="todos" onclick="hFiltro('t','todos',this)">Física + digital</button><button class="small" data-hf="fisica" onclick="hFiltro('t','fisica',this)">Físicas</button><button class="small" data-hf="digital" onclick="hFiltro('t','digital',this)">Digitais</button></div>
       <div id="histBox"></div></div>
@@ -919,11 +919,25 @@ async function buildPdf(items){
           }catch(e){}
         }
       }
+      if(it.qr)desenharQR(pg,it.qr,out,reg,rgb);
     }
   }
   return out.save();
 }
-async function makePdf(){return buildPdf(lists.map(L=>({vals:valsDaLista(L),pessoas:pessoasUsadas(L)})))}
+// QR da lista física: leva à página de foto (foto.html?h=ID). Canto inferior direito da folha.
+function desenharQR(pg,hid,out,reg,rgb){
+  const url=new URL('foto.html?h='+hid,location.href).href,q=makeQR(url),n=q.n,quiet=2,tam=58,m=tam/(n+quiet*2),x0=534,y0=8;
+  pg.drawRectangle({x:x0,y:y0,width:tam,height:tam,color:rgb(1,1,1)});
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.dark(r,k))pg.drawRectangle({x:x0+(k+quiet)*m,y:y0+tam-(r+quiet+1)*m,width:m+.02,height:m+.02,color:rgb(0,0,0)});
+  pg.drawText('FOTO DA LISTA',{x:x0-1.5,y:y0+8,size:4.5,font:reg,color:rgb(0,0,0),rotate:PDFLib.degrees(90)});
+}
+
+async function makePdf(){return buildPdf(lists.map(L=>({vals:valsDaLista(L),pessoas:pessoasUsadas(L),qr:(L.pre&&!L.sid&&L.hid)?L.hid:null})))}
+function msgReg(rg,base){
+  if(!rg.total)return base;
+  if(rg.ok===rg.total)return base+` ${rg.ok} lista(s) salva(s) em Presença física (cada uma com QR para a foto).`;
+  return base+' Atenção: '+(rg.total-rg.ok)+' lista(s) NÃO foram salvas no histórico (PIN não informado ou servidor indisponível) e saíram sem QR.';
+}
 async function run(preview){
   const bad=lists.map((l,i)=>l.tid==null&&!l.nome?i:-1).filter(i=>i>=0);
   if(bad.length){
@@ -939,15 +953,15 @@ async function run(preview){
     }
     const r=problemaNomes(i);if(r!=null){mostrarProblema(i,r);return}
   }
-  const btn=$('dl');btn.disabled=true;toast('Gerando PDF...');
+  const btn=$('dl');btn.disabled=true;
   try{
+    const rg=await registrarHist();toast('Gerando PDF...');
     const bytes=await makePdf();const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-    if(preview){const f=$('prev');f.src=url;f.style.display='block';f.scrollIntoView({behavior:'smooth'});toast('Pré-visualização abaixo.')}
+    if(preview){const f=$('prev');f.src=url;f.style.display='block';f.scrollIntoView({behavior:'smooth'});toast(msgReg(rg,'Pré-visualização abaixo.'),rg.total>rg.ok)}
     else{
       const a=document.createElement('a');a.href=url;
       a.download='Listas de presenca'+($('data').value?' '+fmtDate($('data').value).replace(/\//g,'-'):'')+'.pdf';
-      document.body.appendChild(a);a.click();a.remove();toast('PDF gerado com '+lists.length+' lista(s).');
-      await registrarHist();
+      document.body.appendChild(a);a.click();a.remove();toast(msgReg(rg,'PDF gerado com '+lists.length+' lista(s).'),rg.total>rg.ok);
     }
   }catch(e){toast('Erro ao gerar o PDF: '+e.message,1)}
   btn.disabled=false;
@@ -956,17 +970,18 @@ async function run(preview){
 let aba='gerar',tSess=null;
 let modo='digital';
 function showTab(t){
-  aba=t;const dg=(t==='digital'||t==='hist');
+  aba=t;const dg=(t==='digital'||t==='hist'||t==='fis');
   $('v-gerar').style.display=t==='gerar'?'':'none';$('bar').style.display=t==='gerar'?'':'none';
   $('v-cad').style.display=t==='cad'?'':'none';
   $('v-digital').style.display=dg?'':'none';
-  $('tabG').classList.toggle('on',t==='gerar');$('tabC').classList.toggle('on',t==='cad');$('tabD').classList.toggle('on',t==='digital');$('tabH').classList.toggle('on',t==='hist');
+  $('tabG').classList.toggle('on',t==='gerar');$('tabC').classList.toggle('on',t==='cad');$('tabD').classList.toggle('on',t==='digital');$('tabH').classList.toggle('on',t==='hist');$('tabF').classList.toggle('on',t==='fis');
   clearInterval(tSess);
   if(!dg){limparSessao();depEscolhida=''}
-  if(dg){modo=t;initDigital();tSess=setInterval(()=>{if(pin&&depAtual&&!document.hidden)(modo==='hist'?loadHist(true):loadSessions(true))},10000)}
+  if(dg){modo=t;initDigital();tSess=setInterval(()=>{if(pin&&depAtual&&!document.hidden)(isH()?loadHist(true):loadSessions(true))},10000)}
   window.scrollTo({top:0});
 }
-function atualizarAba(){modo==='hist'?loadHist():loadSessions()}
+const isH=()=>modo==='hist'||modo==='fis';
+function atualizarAba(){isH()?loadHist():loadSessions()}
 /* ---------- PIN por departamento e chamadas à gestão ---------- */
 let pin='',depAtual='',mestre=false,depEscolhida='';
 try{pin=sessionStorage.getItem('pin-gestao')||'';depAtual=sessionStorage.getItem('dep-gestao')||'';mestre=sessionStorage.getItem('mestre-gestao')==='1'}catch(e){}
@@ -1029,9 +1044,10 @@ function initDigital(){
   $('painel').style.display=logado?'':'none';
   $('sairBtn').style.display=(logado||depEscolhida)?'':'none';$('atuBtn').style.display=logado?'':'none';
   if(noPin)$('gateDep').textContent=depNome(depEscolhida);
-  $('tituloDig').textContent=modo==='hist'?'Histórico de listas':'Presença digital';
-  $('blocoDig').style.display=modo==='hist'?'none':'';$('blocoHist').style.display=modo==='hist'?'':'none';
-  if(logado){$('depAtualNome').textContent=depNome(depAtual);modo==='hist'?loadHist():loadSessions()}
+  $('tituloDig').textContent=modo==='hist'?'Histórico de listas':(modo==='fis'?'Presença física':'Presença digital');
+  $('blocoDig').style.display=isH()?'none':'';$('blocoHist').style.display=isH()?'':'none';
+  const fis=modo==='fis';$('hvRow').style.display=fis?'none':'';$('hFilRow').style.display=fis?'none':'';$('hFisHint').style.display=fis?'':'none';$('hHistHint').style.display=fis?'none':'';if(fis)hVista('listas');
+  if(logado){$('depAtualNome').textContent=depNome(depAtual);isH()?loadHist():loadSessions()}
 }
 /* ---------- abrir lista digital a partir de uma lista ---------- */
 function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,data:$('data').value,turma:v.turma,local:v.local,horario:v.horario,carga:v.carga,instrutor:v.instrutor,extra:v.extra}}
@@ -1140,10 +1156,9 @@ async function hist(acao,extra,dep){
   if(!r.ok)throw new ErroGestao(r.status,r.status===404&&!j.erro?'O servidor do histórico não está disponível aqui.':(j.erro||'Falha ao falar com o servidor.'));
   return j;
 }
-// Depois de baixar o PDF: lista com participantes entra no histórico como "pendente" (pede o PIN do departamento).
+// Ao pré-visualizar ou baixar: cada lista com participantes entra no histórico como "pendente" (pede o PIN do departamento) e ganha um QR para a foto.
 async function registrarHist(){
   const alvo=lists.map((l,i)=>({l,i})).filter(x=>x.l.pre&&!x.l.sid&&pessoasDe(x.l).length);
-  if(!alvo.length)return;
   let ok=0,sem=0;
   for(const {l,i} of alvo){
     if(!await ensurePin(l.dep)){sem++;continue}
@@ -1153,20 +1168,19 @@ async function registrarHist(){
     }catch(e){sem++;toast(e.message,1)}
   }
   save();
-  if(ok)toast(`PDF gerado. ${ok} lista(s) registrada(s) no Histórico como pendente(s).`);
-  else if(sem)toast('PDF gerado, mas a lista NÃO foi registrada no Histórico (PIN não informado ou servidor indisponível).',1);
+  return{ok,sem,total:alvo.length};
 }
 let HIST=[],hFil={s:'todas',t:'todos'};
 function hFiltro(k,v,btn){hFil[k]=v;document.querySelectorAll(`[data-hf]`).forEach(b=>{if((k==='s'&&['todas','pendente','concluida'].includes(b.dataset.hf))||(k==='t'&&['todos','fisica','digital'].includes(b.dataset.hf)))b.classList.toggle('on',b.dataset.hf===v)});renderHist()}
 async function loadHist(quieto){
   if(!pin||!depAtual)return;
-  try{const j=await hist('listar');HIST=j.listas;renderHist();const n=HIST.filter(x=>x.tipo==='fisica'&&x.meta.status!=='concluida').length;$('tabH').innerHTML='Histórico'+(n?`<span class="dot">${n}</span>`:'')}
+  try{const j=await hist('listar');HIST=j.listas;renderHist();const n=HIST.filter(x=>x.tipo==='fisica'&&x.meta.status!=='concluida').length;$('tabFn').textContent=n?n:'';$('tabFn').style.display=n?'':'none'}
   catch(e){if(!quieto)toast(e.message,1);if(e.st===401)initDigital()}
 }
 function renderHist(){
   const q=($('hBusca').value||'').toLocaleUpperCase('pt-BR').trim(),box=$('histBox');
-  const f=HIST.filter(x=>(hFil.t==='todos'||x.tipo===hFil.t)&&(hFil.s==='todas'||x.meta.status===hFil.s)&&(!q||[x.meta.treinamento,x.meta.instrutor,x.meta.turma,x.meta.local,x.meta.data?fmtDate(x.meta.data):''].join(' ').toLocaleUpperCase('pt-BR').includes(q)));
-  if(!f.length){box.innerHTML='<p class="empty">'+(HIST.length?'Nenhuma lista com esse filtro.':'Nenhuma lista no histórico ainda.')+'</p>';return}
+  const fis0=modo==='fis';const f=HIST.filter(x=>(fis0?(x.tipo==='fisica'&&x.meta.status!=='concluida'):((hFil.t==='todos'||x.tipo===hFil.t)&&(hFil.s==='todas'||x.meta.status===hFil.s)))&&(!q||[x.meta.treinamento,x.meta.instrutor,x.meta.turma,x.meta.local,x.meta.data?fmtDate(x.meta.data):''].join(' ').toLocaleUpperCase('pt-BR').includes(q)));
+  if(!f.length){box.innerHTML='<p class="empty">'+(fis0?'Nenhuma lista impressa aguardando foto. Ao gerar uma lista com participantes (pré-visualizar ou baixar), ela aparece aqui.':(HIST.length?'Nenhuma lista com esse filtro.':'Nenhuma lista no histórico ainda.'))+'</p>';return}
   box.innerHTML=f.map(x=>{
     const m=x.meta,fis=x.tipo==='fisica',conc=m.status==='concluida';
     return `<div class="sess" data-hid="${x.id}"><h3>${esc(m.treinamento||'Treinamento')}<span class="pill ${fis?'f':'d'}">${fis?'Física':'Digital'}</span><span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
@@ -1276,7 +1290,7 @@ $('fotoIn').addEventListener('change',async e=>{
 async function pdfHist(id){
   try{
     toast('Gerando PDF...');const j=await hist('abrir',{id}),m=j.meta;
-    const items=[{vals:{treinamento:m.treinamento,data:m.data?fmtDate(m.data):'',turma:m.turma,horario:m.horario,carga:m.carga,local:m.local,instrutor:m.instrutor,extra:m.extra},pessoas:j.participantes}];
+    const items=[{vals:{treinamento:m.treinamento,data:m.data?fmtDate(m.data):'',turma:m.turma,horario:m.horario,carga:m.carga,local:m.local,instrutor:m.instrutor,extra:m.extra},pessoas:j.participantes,qr:m.status==="concluida"?null:id}];
     const bytes=await buildPdf(items),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
     a.download=('Lista - '+(m.treinamento||'treinamento')+(m.data?' '+fmtDate(m.data).replace(/\//g,'-'):'')+'.pdf').replace(/[\\\/:*?"<>|]/g,'-');
     document.body.appendChild(a);a.click();a.remove();toast('PDF gerado.');
