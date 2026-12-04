@@ -91,8 +91,8 @@ function pessoa(p) {
 function metaLimpa(m) {
   m = m || {};
   return {
-    treinamento: txt(m.treinamento, 120), data: txt(m.data, 10), turma: txt(m.turma, 30), local: txt(m.local, 80),
-    horario: txt(m.horario, 30), carga: txt(m.carga, 12), instrutor: txt(m.instrutor, 80), extra: txt(m.extra, 200),
+    treinamento: txt(m.treinamento, 120).toUpperCase(), data: txt(m.data, 10), turma: txt(m.turma, 30).toUpperCase(), local: txt(m.local, 80).toUpperCase(),
+    horario: txt(m.horario, 30).toUpperCase(), carga: txt(m.carga, 12).toUpperCase(), instrutor: txt(m.instrutor, 80).toUpperCase(), extra: txt(m.extra, 200).toUpperCase(),
     encerrada: !!m.encerrada
   };
 }
