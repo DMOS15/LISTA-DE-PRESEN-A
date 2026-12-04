@@ -835,7 +835,8 @@ function copyFirst(k){
 function clearAll(){
   if(!confirm('Limpar todas as listas (treinamentos, horários, instrutores)? O cadastro de treinamentos é mantido.'))return;
   ['data','turma','local'].forEach(i=>$(i).value='');$('inicio').value='08:00';
-  lists=[newList()];$('qty').value=1;renderLists();updateChips();
+  lists=[newList()];$('qty').value=1;renderLists();updateChips();save();
+  const pv=$('prev');if(pv.src&&pv.src.startsWith('blob:'))URL.revokeObjectURL(pv.src);pv.removeAttribute('src');pv.style.display='none';
 }
 function updateChips(){$('cDate').textContent=$('data').value?fmtDate($('data').value):'sem data'}
 function up(el){const a=el.selectionStart,b=el.selectionEnd;el.value=el.value.toLocaleUpperCase('pt-BR');try{el.setSelectionRange(a,b)}catch(e){}}
