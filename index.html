@@ -663,7 +663,7 @@ async function syncInstr(){
 /* ---------- listas ---------- */
 const emptyRow=()=>({nome:'',re:'',cc:'',cargo:'',on:true});
 const padRows=(a,n=5)=>{while(a.length<n)a.push(emptyRow());return a};
-function newList(){return{dep:curDep,tid:null,nome:'',carga:null,inicio:'',manual:false,instrutor:'',iid:null,extra:'',pessoas:padRows([]),sid:null,pre:preAtual(),hid:null}}
+function newList(){return{dep:curDep,tid:null,nome:'',carga:null,inicio:'',manual:false,instrutor:'',iid:null,extra:'',pessoas:padRows([]),sid:null,pre:preAtual(),hid:null,hsig:null}}
 function preAtual(){const e=document.getElementById('preGeral');return !!(e&&e.checked)}
 function setPreGeral(v){lists.forEach(l=>{l.pre=!!v});renderLists();save();if(v){const f=document.querySelector('.list [data-c=nome]');if(f)f.focus()}}
 const temDados=p=>!!(String(p.nome||'').trim()||String(p.re||'').trim()||String(p.cc||'').trim()||String(p.cargo||'').trim());
@@ -1170,11 +1170,14 @@ async function registrarHist(){
   for(const {l,i} of alvo){
     if(!await ensurePin(l.dep)){sem++;continue}
     try{
-      const j=await hist('registrar',{id:l.hid||'',meta:metaDeLista(l),participantes:pessoasDe(l)},l.dep);
-      l.hid=j.id;ok++;
+      // Mudou treinamento, data, turma, horário, local ou participantes depois do último registro? Então é outra lista
+      // (o papel impresso antes continua valendo com o QR antigo): cria um novo registro. Sem mudança, reaproveita o mesmo.
+      const sig=JSON.stringify([metaDeLista(l),pessoasDe(l).map(p=>[p.nome,p.re,p.cc,p.cargo])]);
+      const j=await hist('registrar',{id:(l.hid&&l.hsig===sig)?l.hid:'',meta:metaDeLista(l),participantes:pessoasDe(l)},l.dep);
+      l.hid=j.id;l.hsig=sig;ok++;
     }catch(e){sem++;toast(e.message,1)}
   }
-  save();
+  save();if(ok)loadHist(true);
   return{ok,sem,total:alvo.length};
 }
 let HIST=[],hFil={s:'todas',t:'todos'};
