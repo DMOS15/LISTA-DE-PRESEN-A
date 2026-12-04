@@ -110,6 +110,20 @@ table.pg td.ck input,table.pg th.ck input{width:auto;margin:0}
 table.pg td.a{width:40px;text-align:center}
 table.pg td input[data-c]:not([type=checkbox]){border:0;border-radius:0;background:transparent;padding:6px 7px;font-size:13px}
 table.pg td input[data-c]{text-transform:uppercase}
+.list input:not([type=checkbox]):not([type=time]),.list textarea,.list select,#turma,#local,#catBody input,#instBody input,#newName,#newInst{text-transform:uppercase}
+.pre{background:var(--crema);border:1px dashed var(--latte);border-radius:10px;padding:10px 14px}
+.pre label{display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:700;text-transform:none;font-variant:normal;letter-spacing:0;font-size:15px;margin:0}
+.pre input{width:20px;height:20px;accent-color:var(--doppio)}
+.pre small{display:block;font-weight:400;font-variant:normal;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--mocha);margin:4px 0 0 30px}
+.hfil{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.hfil input[type=search]{flex:1;min-width:180px}
+.hfil button.on{background:var(--doppio);color:#fff}
+.pill{display:inline-block;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px;text-transform:uppercase}
+.pill.f{background:#e9dfcf;color:#3f3a31}.pill.d{background:#dfe9f5;color:#24476b}.pill.p{background:#fff0c2;color:#7a5b00}.pill.c{background:#dff1e2;color:#1f5a2c}
+#hbox{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;z-index:60;overflow:auto;padding:20px}
+#hbox .in{background:#fff;border-radius:14px;max-width:880px;width:100%;padding:20px}
+#hbox img.foto{max-width:100%;border:1px solid var(--latte);border-radius:8px;display:block;margin:10px 0}
+#hbox .pl2{columns:2;font-size:13px;margin:8px 0}@media(max-width:700px){#hbox .pl2{columns:1}}
+
 table.pg td input[data-c=nome]{min-width:200px}
 table.pg td input[data-c]:focus{background:#fffbe8;outline:2px solid var(--mocha);outline-offset:-2px}
 table.pg tr.inv td{background:#fbe3dc}
@@ -137,7 +151,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
   <div class="t"><h1>Gerador de Lista de Presença</h1><p>Registro de Treinamento · FRM-01-032</p></div>
   <div class="chips"><span class="chip"><b id="cLists">0</b> listas</span><span class="chip"><b id="cDate">—</b></span><span class="chip"><b id="cTrain">0</b> treinamentos</span><span class="chip"><b id="cInstr">0</b> instrutores</span></div>
 </header>
-<nav class="tabs"><button id="tabG" class="on" onclick="showTab('gerar')">Gerar listas</button><button id="tabC" onclick="showTab('cad')">Cadastros</button><button id="tabD" onclick="showTab('digital')">Presença digital<span class="dot" id="tabDn"></span></button></nav>
+<nav class="tabs"><button id="tabG" class="on" onclick="showTab('gerar')">Gerar listas</button><button id="tabC" onclick="showTab('cad')">Cadastros</button><button id="tabD" onclick="showTab('digital')">Presença digital<span class="dot" id="tabDn"></span></button><button id="tabH" onclick="showTab('hist')">Histórico</button></nav>
 
 <main>
 <div id="v-gerar">
@@ -227,8 +241,8 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
 </div>
 <div id="v-digital" style="display:none">
 <section class="card">
-  <div class="sh"><span class="num">★</span><h2>Presença digital</h2>
-    <button class="small" onclick="loadSessions()" id="atuBtn" style="display:none">Atualizar</button>
+  <div class="sh"><span class="num">★</span><h2 id="tituloDig">Presença digital</h2>
+    <button class="small" onclick="atualizarAba()" id="atuBtn" style="display:none">Atualizar</button>
     <button class="small" onclick="sairPin()" id="sairBtn" style="display:none">Trocar departamento</button></div>
   <div id="depEsc" class="gate" style="max-width:none">
     <p>Escolha o departamento para ver as listas de assinatura, o QR code e baixar o PDF assinado.</p>
@@ -247,11 +261,18 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
       <input type="password" id="pinNovo2" autocomplete="new-password" placeholder="Repita o novo PIN" maxlength="20">
       <button class="small primary" onclick="trocarPinDep()">Salvar PIN</button>
     </div>
-    <p class="hint" style="margin:0 0 12px">Para criar uma lista digital, cadastre os participantes na lista (aba <b>Gerar listas</b>) e clique em <b>Abrir para assinatura digital</b>. Quem assina usa o link ou o QR code, sem PIN.</p>
-    <div id="sessBox"></div>
+    <div id="blocoDig"><p class="hint" style="margin:0 0 12px">Para criar uma lista digital, marque <b>Pré-registrar os participantes</b> na lista (aba <b>Gerar listas</b>), digite os nomes e clique em <b>Abrir para assinatura digital</b>. Quem assina usa o link ou o QR code, sem PIN. Ao encerrar a lista, ela vai para o <b>Histórico</b>.</p>
+    <div id="sessBox"></div></div>
+    <div id="blocoHist" style="display:none"><p class="hint" style="margin:0 0 12px">Aqui ficam as listas <b>digitais encerradas</b> e as listas <b>físicas</b> (impressas com participantes). A lista física fica <b>pendente</b> até você anexar a foto da lista assinada e conferir. Cada departamento vê só as suas.</p>
+      <div class="hfil"><input type="search" id="hBusca" placeholder="Buscar treinamento, instrutor, turma..." oninput="renderHist()">
+        <button class="small on" data-hf="todas" onclick="hFiltro('s','todas',this)">Todas</button><button class="small" data-hf="pendente" onclick="hFiltro('s','pendente',this)">Pendentes</button><button class="small" data-hf="concluida" onclick="hFiltro('s','concluida',this)">Concluídas</button>
+        <button class="small on" data-hf="todos" onclick="hFiltro('t','todos',this)">Física + digital</button><button class="small" data-hf="fisica" onclick="hFiltro('t','fisica',this)">Físicas</button><button class="small" data-hf="digital" onclick="hFiltro('t','digital',this)">Digitais</button></div>
+      <div id="histBox"></div></div>
   </div>
 </section>
 </div>
+<div id="hbox" onclick="if(event.target===this)fecharH()"><div class="in" id="hin"></div></div>
+<input type="file" id="fotoIn" accept="image/*" capture="environment" style="display:none">
 <div id="qrbox" onclick="if(event.target===this)fecharQR()"><div class="in"><h3 id="qrT" style="margin:0 0 10px"></h3><canvas id="qrC"></canvas><p id="qrL"></p><button class="primary" onclick="fecharQR()">Fechar</button></div></div>
 </main>
 
@@ -497,7 +518,7 @@ $('catBody').addEventListener('input',e=>{
   const t=catalog.find(x=>x.id==tr.dataset.id);if(!t)return;
   const k=e.target.dataset.k;
   if(k==='dep'){t.dep=e.target.value;saveCat();refreshSelects();renderCat();return}
-  if(k==='nome')t.nome=e.target.value;
+  if(k==='nome'){up(e.target);t.nome=e.target.value}
   else{const n=parseNum(e.target.value);if(n!=null)t.carga=n}
   saveCat();refreshSelects();
 });
@@ -508,7 +529,7 @@ $('catBody').addEventListener('change',e=>{ // ao sair do campo: aplica nova car
   else lists.forEach(l=>{if(l.tid===t.id)l.nome=t.nome});
 });
 function addTraining(){
-  const nome=$('newName').value.trim(),c=parseNum($('newCarga').value);
+  const nome=$('newName').value.trim().toLocaleUpperCase('pt-BR'),c=parseNum($('newCarga').value);
   if(!nome){toast('Digite o nome do treinamento.',1);$('newName').focus();return}
   if(c==null||c<=0){toast('Informe a carga horária (ex.: 0,5 ou 4).',1);$('newCarga').focus();return}
   catalog.push({id:uid++,nome,carga:c,dep:$('newTrDep').value||curDep});saveCat();renderCat();refreshSelects();
@@ -577,7 +598,7 @@ $('instBody').addEventListener('input',e=>{
   const tr=e.target.closest('tr[data-id]');if(!tr)return;
   const t=instrs.find(x=>x.id==tr.dataset.id);if(!t)return;
   if(e.target.dataset.k==='dep'){t.dep=e.target.value;saveInstr();save();refreshInstrSelects();renderInstr();return}
-  t.nome=e.target.value;lists.forEach(l=>{if(l.iid===t.id)l.instrutor=t.nome});saveInstr();save();refreshInstrSelects();
+  up(e.target);t.nome=e.target.value;lists.forEach(l=>{if(l.iid===t.id)l.instrutor=t.nome});saveInstr();save();refreshInstrSelects();
 });
 $('instBody').addEventListener('change',e=>{ // ao sair do campo: tira espaços e não deixa ficar vazio
   const tr=e.target.closest('tr[data-id]');if(!tr)return;
@@ -587,7 +608,7 @@ $('instBody').addEventListener('change',e=>{ // ao sair do campo: tira espaços 
   e.target.value=t.nome;lists.forEach(l=>{if(l.iid===t.id)l.instrutor=t.nome});saveInstr();save();refreshInstrSelects();
 });
 function addInstr(){
-  const nome=$('newInst').value.replace(/\s+/g,' ').trim();
+  const nome=$('newInst').value.replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR');
   if(!nome){toast('Digite o nome do instrutor.',1);$('newInst').focus();return}
   if(instrs.some(x=>x.nome.toLowerCase()===nome.toLowerCase())){toast('Esse instrutor já está cadastrado.',1);return}
   instrs.push({id:iuid++,nome,dep:$('newInstDep').value||curDep});saveInstr();renderInstr();refreshInstrSelects();
@@ -635,10 +656,12 @@ async function syncInstr(){
 /* ---------- listas ---------- */
 const emptyRow=()=>({nome:'',re:'',cc:'',cargo:'',on:true});
 const padRows=(a,n=5)=>{while(a.length<n)a.push(emptyRow());return a};
-function newList(){return{dep:curDep,tid:null,nome:'',carga:null,inicio:'',manual:false,instrutor:'',iid:null,extra:'',pessoas:padRows([]),sid:null}}
+function newList(){return{dep:curDep,tid:null,nome:'',carga:null,inicio:'',manual:false,instrutor:'',iid:null,extra:'',pessoas:padRows([]),sid:null,pre:false,hid:null}}
 const temDados=p=>!!(String(p.nome||'').trim()||String(p.re||'').trim()||String(p.cc||'').trim()||String(p.cargo||'').trim());
 const rowBad=p=>p.on!==false&&temDados(p)&&!nomeOk(p.nome);
 function pessoasDe(L){return(L.pessoas||[]).filter(p=>p.on!==false).map(p=>({nome:normNome(p.nome),re:normNome(p.re),cc:normNome(p.cc),cargo:normNome(p.cargo)})).filter(p=>p.nome)}
+const pessoasUsadas=L=>L.pre?pessoasDe(L):[];
+const faltaNome=l=>!!l.pre&&!pessoasDe(l).some(p=>nomeOk(p.nome));
 function rowHtml(p,r){
   return `<tr data-r="${r}" class="${rowBad(p)?'inv':''}${p.on===false?' off':''}"><td class="ck"><input type="checkbox" data-c="on" aria-label="Incluir na lista"${p.on===false?'':' checked'}></td><td class="n">${r+1}</td>
     <td><input data-c="nome" value="${esc(p.nome||'')}" placeholder="Nome e sobrenome" autocomplete="off" maxlength="80"></td>
@@ -658,7 +681,7 @@ function renderGrid(i,focusLast){
   if(focusLast){const r=d.querySelectorAll('[data-f=pbody] tr'),t=r[r.length-1];if(t)t.querySelector('[data-c=nome]').focus()}
 }
 function problemaNomes(i){ // primeira linha inválida da lista i, ou null
-  const l=lists[i];const r=l.pessoas.findIndex(rowBad);return r>=0?r:null;
+  const l=lists[i];if(!l.pre)return null;const r=l.pessoas.findIndex(rowBad);return r>=0?r:null;
 }
 function mostrarProblema(i,r){
   const d=document.querySelector(`.list[data-i="${i}"]`);if(!d)return;
@@ -689,7 +712,8 @@ function renderLists(){
       <div><label>Horário</label><div class="time"><input type="time" data-f="inicio" value="${l.inicio}"><span class="to">às</span><span class="end" data-f="fim">--:--</span></div></div>
       <div><label>Instrutor</label><select data-f="instr">${instrOpts(l)}</select></div>
       <div class="full"><label>Conteúdo adicional</label><textarea data-f="extra" rows="1" placeholder="Opcional">${esc(l.extra)}</textarea></div>
-      <div class="full nomes"><label>Participantes <span class="cnt" data-f="cnt"></span></label>
+      <div class="full pre"><label><input type="checkbox" data-f="pre"${l.pre?' checked':''}><span>Pré-registrar os participantes desta lista</span></label><small>Marque para digitar os nomes (ficam impressos no PDF e liberam a assinatura digital). Desmarcado, o PDF sai só com o cabeçalho.</small></div>
+      <div class="full nomes" data-f="nomesbox" style="${l.pre?'':'display:none'}"><label>Participantes <span class="cnt" data-f="cnt"></span></label>
         ${gridHtml(l)}
         <div class="pgt"><button class="small" data-act="add">+ Linha</button><button class="small" data-act="add5">+ 5 linhas</button>${i>0?'<button class="small" data-act="cp1">Copiar participantes da lista 1</button>':''}<button class="small danger" data-act="clr">Limpar participantes</button><span class="hint" style="margin:0">Marque a caixa para incluir na lista · tudo sai em MAIÚSCULAS · pode colar direto do Excel (Nome, RE, C.Custo, Cargo)</span></div>
         <div class="dig"><button class="small primary" data-f="btnDig" onclick="openDigital(${i})">${l.sid?'Atualizar lista digital':'Abrir para assinatura digital'}</button>${l.sid?`<button class="small" onclick="showTab('digital')">Ver em Presença digital</button><span class="st">✔ lista digital aberta</span>`:''}</div>
@@ -726,11 +750,12 @@ $('lists').addEventListener('input',e=>{
   if(e.target.dataset.c&&e.target.type!=='checkbox'){const tr=e.target.closest('tr[data-r]');l.pessoas[+tr.dataset.r][e.target.dataset.c]=e.target.value;updCnt(i);save();return}
   if(k==='carga'){const n=parseNum(e.target.value);l.carga=n;recalcAll()}
   else if(k==='inicio'){if(i===0){$('inicio').value=e.target.value}else l.manual=true;l.inicio=e.target.value;recalcAll()}
-  else if(k==='extra')l[k]=e.target.value;
+  else if(k==='extra'){up(e.target);l[k]=e.target.value}
   save();
 });
 $('lists').addEventListener('change',e=>{
   const d=e.target.closest('.list');if(!d)return;const i=+d.dataset.i,l=lists[i];
+  if(e.target.dataset.f==='pre'){l.pre=e.target.checked;const nb=d.querySelector('[data-f=nomesbox]');nb.style.display=l.pre?'':'none';save();if(l.pre){const f=nb.querySelector('[data-c=nome]');if(f)f.focus()}return}
   if(e.target.dataset.f==='all'){l.pessoas.forEach(p=>p.on=e.target.checked);renderGrid(i);return}
   if(e.target.dataset.f==='instr'){const v=e.target.value;if(v==='L')return;const x=instrs.find(y=>String(y.id)===v);l.iid=x?x.id:null;l.instrutor=x?x.nome:'';save();return}
   if(e.target.dataset.c){
@@ -806,7 +831,8 @@ function clearAll(){
   lists=[newList()];$('qty').value=1;renderLists();updateChips();
 }
 function updateChips(){$('cDate').textContent=$('data').value?fmtDate($('data').value):'sem data'}
-['data','turma','local'].forEach(id=>$(id).addEventListener('input',()=>{updateChips();save()}));
+function up(el){const a=el.selectionStart,b=el.selectionEnd;el.value=el.value.toLocaleUpperCase('pt-BR');try{el.setSelectionRange(a,b)}catch(e){}}
+['data','turma','local'].forEach(id=>$(id).addEventListener('input',()=>{if(id!=='data')up($(id));updateChips();save()}));
 
 /* ---------- salvar / carregar estado ---------- */
 function save(){try{localStorage.setItem(KS,JSON.stringify({data:$('data').value,turma:$('turma').value,local:$('local').value,inicio:$('inicio').value,lists}))}catch(e){}}
@@ -841,7 +867,8 @@ function parseNomes(s){
 }
 function valsDaLista(L){
   const f=fim(L);
-  return{treinamento:L.nome,data:fmtDate($('data').value),turma:$('turma').value.trim(),horario:L.inicio&&f?`${L.inicio} às ${f}`:'',carga:fmtCarga(L.carga),local:$('local').value.trim(),instrutor:L.instrutor.trim(),extra:L.extra.trim()};
+  const v={treinamento:L.nome,data:fmtDate($('data').value),turma:$('turma').value.trim(),horario:L.inicio&&f?`${L.inicio} às ${f}`:'',carga:fmtCarga(L.carga),local:$('local').value.trim(),instrutor:L.instrutor.trim(),extra:L.extra.trim()};
+  Object.keys(v).forEach(k=>{v[k]=String(v[k]||'').toLocaleUpperCase('pt-BR')});return v;
 }
 function pngBytes(d){const s=atob(String(d).split(',')[1]||''),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
 // items: [{vals:{treinamento,data,turma,horario,carga,local,instrutor,extra}, pessoas:[{nome,re,cc,cargo,img?}]}]
@@ -890,7 +917,7 @@ async function buildPdf(items){
   }
   return out.save();
 }
-async function makePdf(){return buildPdf(lists.map(L=>({vals:valsDaLista(L),pessoas:pessoasDe(L)})))}
+async function makePdf(){return buildPdf(lists.map(L=>({vals:valsDaLista(L),pessoas:pessoasUsadas(L)})))}
 async function run(preview){
   const bad=lists.map((l,i)=>l.tid==null&&!l.nome?i:-1).filter(i=>i>=0);
   if(bad.length){
@@ -898,7 +925,14 @@ async function run(preview){
     document.querySelector(`.list[data-i="${bad[0]}"]`).scrollIntoView({block:'center'});
     toast('Selecione o treinamento da(s) lista(s): '+bad.map(i=>i+1).join(', ')+'.',1);return;
   }
-  for(let i=0;i<lists.length;i++){const r=problemaNomes(i);if(r!=null){mostrarProblema(i,r);return}}
+  for(let i=0;i<lists.length;i++){
+    if(faltaNome(lists[i])){
+      const d=document.querySelector(`.list[data-i="${i}"]`);d.classList.add('err');d.scrollIntoView({block:'center'});
+      const f=d.querySelector('[data-f=pbody] [data-c=nome]');if(f)f.focus();
+      toast(`Lista ${i+1}: você marcou pré-registro, então informe ao menos um participante com nome e sobrenome.`,1);return;
+    }
+    const r=problemaNomes(i);if(r!=null){mostrarProblema(i,r);return}
+  }
   const btn=$('dl');btn.disabled=true;toast('Gerando PDF...');
   try{
     const bytes=await makePdf();const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
@@ -907,23 +941,26 @@ async function run(preview){
       const a=document.createElement('a');a.href=url;
       a.download='Listas de presenca'+($('data').value?' '+fmtDate($('data').value).replace(/\//g,'-'):'')+'.pdf';
       document.body.appendChild(a);a.click();a.remove();toast('PDF gerado com '+lists.length+' lista(s).');
+      await registrarHist();
     }
   }catch(e){toast('Erro ao gerar o PDF: '+e.message,1)}
   btn.disabled=false;
 }
 /* ---------- abas ---------- */
 let aba='gerar',tSess=null;
+let modo='digital';
 function showTab(t){
-  aba=t;
+  aba=t;const dg=(t==='digital'||t==='hist');
   $('v-gerar').style.display=t==='gerar'?'':'none';$('bar').style.display=t==='gerar'?'':'none';
   $('v-cad').style.display=t==='cad'?'':'none';
-  $('v-digital').style.display=t==='digital'?'':'none';
-  $('tabG').classList.toggle('on',t==='gerar');$('tabC').classList.toggle('on',t==='cad');$('tabD').classList.toggle('on',t==='digital');
+  $('v-digital').style.display=dg?'':'none';
+  $('tabG').classList.toggle('on',t==='gerar');$('tabC').classList.toggle('on',t==='cad');$('tabD').classList.toggle('on',t==='digital');$('tabH').classList.toggle('on',t==='hist');
   clearInterval(tSess);
-  if(t!=='digital'){limparSessao();depEscolhida=''}
-  if(t==='digital'){initDigital();tSess=setInterval(()=>{if(pin&&depAtual&&!document.hidden)loadSessions(true)},10000)}
+  if(!dg){limparSessao();depEscolhida=''}
+  if(dg){modo=t;initDigital();tSess=setInterval(()=>{if(pin&&depAtual&&!document.hidden)(modo==='hist'?loadHist(true):loadSessions(true))},10000)}
   window.scrollTo({top:0});
 }
+function atualizarAba(){modo==='hist'?loadHist():loadSessions()}
 /* ---------- PIN por departamento e chamadas à gestão ---------- */
 let pin='',depAtual='',mestre=false,depEscolhida='';
 try{pin=sessionStorage.getItem('pin-gestao')||'';depAtual=sessionStorage.getItem('dep-gestao')||'';mestre=sessionStorage.getItem('mestre-gestao')==='1'}catch(e){}
@@ -986,13 +1023,16 @@ function initDigital(){
   $('painel').style.display=logado?'':'none';
   $('sairBtn').style.display=(logado||depEscolhida)?'':'none';$('atuBtn').style.display=logado?'':'none';
   if(noPin)$('gateDep').textContent=depNome(depEscolhida);
-  if(logado){$('depAtualNome').textContent=depNome(depAtual);loadSessions()}
+  $('tituloDig').textContent=modo==='hist'?'Histórico de listas':'Presença digital';
+  $('blocoDig').style.display=modo==='hist'?'none':'';$('blocoHist').style.display=modo==='hist'?'':'none';
+  if(logado){$('depAtualNome').textContent=depNome(depAtual);modo==='hist'?loadHist():loadSessions()}
 }
 /* ---------- abrir lista digital a partir de uma lista ---------- */
 function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,data:$('data').value,turma:v.turma,local:v.local,horario:v.horario,carga:v.carga,instrutor:v.instrutor,extra:v.extra}}
 async function openDigital(i){
   const L=lists[i];
   if(L.tid==null&&!L.nome){toast('Selecione o treinamento desta lista primeiro.',1);return}
+  if(!L.pre){toast('Marque "Pré-registrar os participantes" nesta lista primeiro.',1);return}
   const pr=problemaNomes(i);if(pr!=null){mostrarProblema(i,pr);return}
   const ps=pessoasDe(L);
   if(!ps.length){toast('Preencha os participantes desta lista (nome e sobrenome).',1);return}
@@ -1083,6 +1123,124 @@ async function pdfSessao(id){
     document.body.appendChild(a);a.click();a.remove();toast('PDF assinado gerado.');
   }catch(e){toast(e.message||'Erro ao gerar o PDF.',1)}
 }
+/* ---------- histórico de listas (físicas e digitais encerradas) ---------- */
+async function hist(acao,extra,dep){
+  let r,j={};
+  try{
+    r=await fetch('api/historico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,dep:dep||depAtual,acao,...extra})});
+    j=await r.json().catch(()=>({}));
+  }catch(e){throw new ErroGestao(0,'Sem conexão com o servidor.')}
+  if(r.status===401)limparSessao();
+  if(!r.ok)throw new ErroGestao(r.status,r.status===404&&!j.erro?'O servidor do histórico não está disponível aqui.':(j.erro||'Falha ao falar com o servidor.'));
+  return j;
+}
+// Depois de baixar o PDF: lista com participantes entra no histórico como "pendente" (pede o PIN do departamento).
+async function registrarHist(){
+  const alvo=lists.map((l,i)=>({l,i})).filter(x=>x.l.pre&&!x.l.sid&&pessoasDe(x.l).length);
+  if(!alvo.length)return;
+  let ok=0,sem=0;
+  for(const {l,i} of alvo){
+    if(!await ensurePin(l.dep)){sem++;continue}
+    try{
+      const j=await hist('registrar',{id:l.hid||'',meta:metaDeLista(l),participantes:pessoasDe(l)},l.dep);
+      l.hid=j.id;ok++;
+    }catch(e){sem++;toast(e.message,1)}
+  }
+  save();
+  if(ok)toast(`PDF gerado. ${ok} lista(s) registrada(s) no Histórico como pendente(s).`);
+  else if(sem)toast('PDF gerado, mas a lista NÃO foi registrada no Histórico (PIN não informado ou servidor indisponível).',1);
+}
+let HIST=[],hFil={s:'todas',t:'todos'};
+function hFiltro(k,v,btn){hFil[k]=v;document.querySelectorAll(`[data-hf]`).forEach(b=>{if((k==='s'&&['todas','pendente','concluida'].includes(b.dataset.hf))||(k==='t'&&['todos','fisica','digital'].includes(b.dataset.hf)))b.classList.toggle('on',b.dataset.hf===v)});renderHist()}
+async function loadHist(quieto){
+  if(!pin||!depAtual)return;
+  try{const j=await hist('listar');HIST=j.listas;renderHist();const n=HIST.filter(x=>x.tipo==='fisica'&&x.meta.status!=='concluida').length;$('tabH').innerHTML='Histórico'+(n?`<span class="dot">${n}</span>`:'')}
+  catch(e){if(!quieto)toast(e.message,1);if(e.st===401)initDigital()}
+}
+function renderHist(){
+  const q=($('hBusca').value||'').toLocaleUpperCase('pt-BR').trim(),box=$('histBox');
+  const f=HIST.filter(x=>(hFil.t==='todos'||x.tipo===hFil.t)&&(hFil.s==='todas'||x.meta.status===hFil.s)&&(!q||[x.meta.treinamento,x.meta.instrutor,x.meta.turma,x.meta.local,x.meta.data?fmtDate(x.meta.data):''].join(' ').toLocaleUpperCase('pt-BR').includes(q)));
+  if(!f.length){box.innerHTML='<p class="empty">'+(HIST.length?'Nenhuma lista com esse filtro.':'Nenhuma lista no histórico ainda.')+'</p>';return}
+  box.innerHTML=f.map(x=>{
+    const m=x.meta,fis=x.tipo==='fisica',conc=m.status==='concluida';
+    return `<div class="sess" data-hid="${x.id}"><h3>${esc(m.treinamento||'Treinamento')}<span class="pill ${fis?'f':'d'}">${fis?'Física':'Digital'}</span><span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
+      <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor: '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div>
+      <b>${fis?x.total+' participante(s)'+(x.foto?' · foto anexada':' · sem foto ainda'):x.assinaram+' de '+x.total+' assinaram'}</b>
+      <div class="acts">${fis?`
+        ${conc?'':`<button class="small primary" onclick="mostrarQRFoto('${x.id}')">Foto pelo celular (QR)</button><button class="small" onclick="fotoAqui('${x.id}')">Anexar foto neste aparelho</button>`}
+        <button class="small${x.foto&&!conc?' primary':''}" onclick="abrirH('${x.id}')">${conc?'Ver lista e foto':(x.foto?'Conferir e concluir':'Ver participantes')}</button>
+        <button class="small" onclick="pdfHist('${x.id}')">Reimprimir PDF</button>
+        <button class="small danger" onclick="excluirH('${x.id}')">Excluir</button>`:`
+        <button class="small" onclick="abrirDig('${x.id}')">Participantes</button>
+        <button class="small" onclick="pdfSessao('${x.id}')">PDF assinado</button>`}</div></div>`}).join('');
+}
+async function abrirDig(id){
+  try{const j=await gestao('abrir',{id});const m=j.meta;
+    $('hin').innerHTML=`<h3 style="margin:0 0 6px">${esc(m.treinamento||'')}</h3><div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local].filter(Boolean).map(esc).join(' · ')}</div>
+      <table style="width:100%;margin:10px 0">${j.participantes.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.nome)}</td><td>${p.assinatura?`<img alt="assinatura" style="height:34px" src="${p.assinatura.img}">`:'<i>sem assinatura</i>'}</td></tr>`).join('')}</table>
+      <div class="acts"><button class="small" onclick="pdfSessao('${id}')">PDF assinado</button><button class="small" onclick="fecharH()">Fechar</button></div>`;
+    $('hbox').style.display='flex';
+  }catch(e){toast(e.message,1)}
+}
+function fecharH(){$('hbox').style.display='none';$('hin').innerHTML=''}
+async function abrirH(id){
+  try{
+    const j=await hist('abrir',{id}),m=j.meta,conc=m.status==='concluida';
+    $('hin').innerHTML=`<h3 style="margin:0 0 6px">${esc(m.treinamento||'')} <span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
+      <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor: '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div>
+      <p class="hint" style="margin:10px 0 0">Participantes (${j.participantes.length}) — confira com a foto:</p>
+      <ol class="pl2">${j.participantes.map(p=>`<li>${esc(p.nome)}</li>`).join('')}</ol>
+      ${j.foto?`<img class="foto" alt="Foto da lista assinada" src="${j.foto}">`:'<p class="empty">Ainda não há foto da lista assinada.</p>'}
+      <div class="acts">
+        ${conc?`<button class="small" onclick="concluirH('${id}',false)">Voltar para pendente</button>`:`<button class="small" onclick="fotoAqui('${id}')">${j.foto?'Trocar foto':'Anexar foto'}</button>${j.foto?`<button class="small primary" onclick="concluirH('${id}',true)">Conferi as assinaturas: concluir</button>`:''}`}
+        <button class="small" onclick="fecharH()">Fechar</button></div>`;
+    $('hbox').style.display='flex';
+  }catch(e){toast(e.message,1)}
+}
+async function concluirH(id,v){
+  try{await hist('concluir',{id,valor:v});toast(v?'Lista concluída e salva no histórico.':'Lista voltou para pendente.');fecharH();loadHist(true)}catch(e){toast(e.message,1)}
+}
+async function excluirH(id){
+  if(!confirm('Excluir esta lista física do histórico (inclusive a foto)? Não dá para desfazer.'))return;
+  try{await hist('excluir',{id});lists.forEach(l=>{if(l.hid===id)l.hid=null});save();toast('Lista excluída do histórico.');loadHist(true)}catch(e){toast(e.message,1)}
+}
+// foto: reduz para JPEG de até ~1600 px (cabe no limite do servidor)
+function reduzirFoto(file,max=1600,q=.72){
+  return new Promise((ok,err)=>{
+    const im=new Image(),u=URL.createObjectURL(file);
+    im.onload=()=>{
+      let w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+      const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+      let qq=q,d=c.toDataURL('image/jpeg',qq);while(d.length>650000&&qq>.35){qq-=.1;d=c.toDataURL('image/jpeg',qq)}
+      URL.revokeObjectURL(u);d.length>690000?err(new Error('Foto muito grande. Aproxime menos ou use melhor enquadramento.')):ok(d);
+    };
+    im.onerror=()=>{URL.revokeObjectURL(u);err(new Error('Não foi possível ler a foto.'))};im.src=u;
+  });
+}
+let fotoAlvo='';
+function fotoAqui(id){fotoAlvo=id;$('fotoIn').value='';$('fotoIn').click()}
+$('fotoIn').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f||!fotoAlvo)return;
+  try{toast('Enviando foto...');const img=await reduzirFoto(f);await hist('foto',{id:fotoAlvo,img});toast('Foto anexada. Confira e conclua.');await loadHist(true);abrirH(fotoAlvo)}
+  catch(err){toast(err.message,1)}
+});
+async function pdfHist(id){
+  try{
+    toast('Gerando PDF...');const j=await hist('abrir',{id}),m=j.meta;
+    const items=[{vals:{treinamento:m.treinamento,data:m.data?fmtDate(m.data):'',turma:m.turma,horario:m.horario,carga:m.carga,local:m.local,instrutor:m.instrutor,extra:m.extra},pessoas:j.participantes}];
+    const bytes=await buildPdf(items),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    a.download=('Lista - '+(m.treinamento||'treinamento')+(m.data?' '+fmtDate(m.data).replace(/\//g,'-'):'')+'.pdf').replace(/[\\\/:*?"<>|]/g,'-');
+    document.body.appendChild(a);a.click();a.remove();toast('PDF gerado.');
+  }catch(e){toast(e.message||'Erro ao gerar o PDF.',1)}
+}
+function mostrarQRFoto(id){
+  const t=new URL('foto.html?h='+id,location.href).href,q=makeQR(t),c=$('qrC'),z=8,quiet=4,n=q.n,px=(n+quiet*2)*z;
+  c.width=px;c.height=px;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,px,px);x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.dark(r,k))x.fillRect((k+quiet)*z,(r+quiet)*z,z,z);
+  const h=document.querySelector(`.sess[data-hid="${id}"] h3`);
+  $('qrT').textContent='Foto da lista: '+(h?h.firstChild.textContent.trim():'');$('qrL').textContent='Leia com o celular, tire a foto da lista assinada e envie.';$('qrbox').style.display='flex';
+}
+
 load();updateSync();syncRemote();syncInstr();syncDeps();
 </script>
 </body>
