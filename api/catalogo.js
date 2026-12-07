@@ -30,7 +30,9 @@ function validar(itens) {
     if (!nome || !isFinite(carga) || carga <= 0 || carga > 24) return null;
     const dep = /^[a-z0-9-]{1,20}$/.test(String((x && x.dep) || '')) ? x.dep : 'xi';
     const conteudo = String((x && x.conteudo) || '').trim().slice(0, 600);
-    out.push({ id, nome, carga, dep, conteudo });
+    const t60 = k => String((x && x[k]) || '').trim().slice(0, 60);
+    const val = Math.round(Number(x && x.validade));
+    out.push({ id, nome, carga, dep, conteudo, tabColab: t60('tabColab'), tabTerc: t60('tabTerc'), nomeExcel: String((x && x.nomeExcel) || '').trim().slice(0, 120), validade: val > 0 && val <= 3650 ? val : 0 });
   }
   return out;
 }

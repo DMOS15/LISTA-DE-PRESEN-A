@@ -1,0 +1,115 @@
+// Atualização dos Excel de treinamentos a partir das listas concluídas. Só com o PIN MESTRE.
+// POST /api/atualizar {pin, acao, ...}
+//   listar                  -> listas concluídas (físicas e digitais) de todos os departamentos, com presentes e se já foram enviadas
+//   enviar {id, destino, tabela, ...}  -> monta o lote (JSON) e manda por e-mail; o Power Automate acrescenta as linhas no Excel
+//   enviar com simular:true -> só devolve o lote, sem enviar nem marcar como enviado
+// O e-mail usa as variáveis do Vercel: GMAIL_USER, GMAIL_APP_PASSWORD (senha de app), ATU_DESTINO, ATU_CODIGO.
+const L = require('./_lib');
+const M = require('./_mail');
+
+const depDe = m => (m && m.dep) || 'xi';
+const ENV = ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'ATU_DESTINO', 'ATU_CODIGO'];
+const faltando = () => ENV.filter(k => !process.env[k]);
+const TAB_CAD = { colaborador: process.env.ATU_TAB_CADASTRO_COLAB || 'CADASTRO', terceiro: process.env.ATU_TAB_CADASTRO_TERC || 'Tab.Terceiros' };
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const normNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const ENVIADOS = 'atu:enviados';
+
+async function presentes(id, tipo) {
+  if (tipo === 'digital') {
+    const [pt, sg] = await L.pipe([['HGETALL', `sess:${id}:pt`], ['HKEYS', `sess:${id}:sg`]]);
+    const assin = new Set(sg || []);
+    return Object.entries(L.pares(pt)).map(([pid, v]) => [pid, L.parse(v) || {}]).filter(([pid]) => assin.has(pid)).sort((a, b) => (a[1].o || 0) - (b[1].o || 0)).map(([, p]) => String(p.n || '').toUpperCase());
+  }
+  const pt = L.pares(await L.redis(['HGETALL', `hist:${id}:pt`]));
+  return Object.values(pt).map(v => L.parse(v) || {}).filter(p => p.pr === 'P').sort((a, b) => (a.o || 0) - (b.o || 0)).map(p => String(p.n || '').toUpperCase());
+}
+
+async function concluidas() {
+  const out = [];
+  const fis = (await L.redis(['ZREVRANGE', 'historico', 0, 299])) || [];
+  if (fis.length) {
+    const ms = await L.pipe(fis.map(i => ['GET', `hist:${i}`]));
+    fis.forEach((i, k) => { const m = L.parse(ms[k]); if (m && m.status === 'concluida') out.push({ id: i, tipo: 'fisica', meta: m }); });
+  }
+  const dig = (await L.redis(['ZREVRANGE', 'sessoes', 0, 199])) || [];
+  if (dig.length) {
+    const ms = await L.pipe(dig.map(i => ['GET', `sess:${i}`]));
+    dig.forEach((i, k) => { const m = L.parse(ms[k]); if (m && m.encerrada) out.push({ id: i, tipo: 'digital', meta: m }); });
+  }
+  return out;
+}
+
+module.exports = async (req, res) => {
+  try {
+    if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return L.enviar(res, 405, { erro: 'Método não permitido' }); }
+    const b = L.corpo(req);
+    const auth = await L.autenticar(req, res, b.pin, 'xi');
+    if (!auth) return;
+    if (!auth.mestre) return L.enviar(res, 403, { erro: 'Esta área exige o PIN mestre.' });
+
+    if (b.acao === 'verificar') return L.enviar(res, 200, { ok: true, email: { ok: !faltando().length, faltando: faltando() } });
+
+    if (b.acao === 'listar') {
+      const todas = await concluidas();
+      const [deps, env] = await Promise.all([L.getDeps(), L.redis(['HGETALL', ENVIADOS])]);
+      const enviados = L.pares(env), nomeDep = {};
+      deps.forEach(d => { nomeDep[d.id] = d.nome; });
+      const base = todas.sort((a, c) => String(c.meta.data || '').localeCompare(String(a.meta.data || '')) || (c.meta.criada || 0) - (a.meta.criada || 0)).slice(0, 80);
+      const pres = await Promise.all(base.map(x => presentes(x.id, x.tipo)));
+      return L.enviar(res, 200, {
+        ok: true, email: { ok: !faltando().length, faltando: faltando() },
+        listas: base.map((x, k) => ({ id: x.id, tipo: x.tipo, dep: depDe(x.meta), depNome: nomeDep[depDe(x.meta)] || depDe(x.meta), meta: { treinamento: x.meta.treinamento, data: x.meta.data, turma: x.meta.turma, instrutor: x.meta.instrutor, carga: x.meta.carga }, presentes: pres[k], enviado: L.parse(enviados[x.id]) }))
+      });
+    }
+
+    if (b.acao === 'enviar') {
+      const id = String(b.id || '');
+      if (!L.ID_OK.test(id)) return L.enviar(res, 404, { erro: 'Lista não encontrada' });
+      const destino = b.destino === 'terceiro' ? 'terceiro' : b.destino === 'colaborador' ? 'colaborador' : '';
+      if (!destino) return L.enviar(res, 400, { erro: 'Escolha o destino: colaboradores ou terceiros fixos.' });
+      const tabela = L.txt(b.tabela, 60);
+      if (!tabela) return L.enviar(res, 400, { erro: 'Informe a aba (tabela) de destino no Excel.' });
+      const validade = Math.round(Number(b.validade));
+      if (!(validade > 0 && validade <= 3650)) return L.enviar(res, 400, { erro: 'Informe a validade do treinamento em dias.' });
+      const carga = Number(String(b.carga == null ? '' : b.carga).replace(',', '.'));
+
+      let m = L.parse(await L.redis(['GET', `hist:${id}`])), tipo = 'fisica';
+      if (m && m.status !== 'concluida') return L.enviar(res, 400, { erro: 'A lista ainda não foi concluída.' });
+      if (!m) { m = L.parse(await L.redis(['GET', `sess:${id}`])); tipo = 'digital'; if (m && !m.encerrada) return L.enviar(res, 400, { erro: 'A lista ainda não foi encerrada.' }); }
+      if (!m) return L.enviar(res, 404, { erro: 'Lista não encontrada' });
+      if (!ISO.test(String(m.data || ''))) return L.enviar(res, 400, { erro: 'A lista não tem data válida.' });
+
+      const jaEnv = L.parse(await L.redis(['HGET', ENVIADOS, id]));
+      if (jaEnv && !b.reenviar && !b.simular) return L.enviar(res, 409, { erro: 'Esta lista já foi enviada em ' + new Date(jaEnv.em).toLocaleDateString('pt-BR') + '. Marque "enviar de novo" para repetir (linhas repetidas são ignoradas pelo Excel).', jaEnviado: jaEnv });
+
+      const excl = new Set((Array.isArray(b.excluir) ? b.excluir : []).map(normNome));
+      const nomes = (await presentes(id, tipo)).filter(n => !excl.has(normNome(n)));
+      if (!nomes.length) return L.enviar(res, 400, { erro: 'Nenhum presente para enviar.' });
+
+      const v = { INSTRUTOR: L.txt(b.instrutor != null ? b.instrutor : m.instrutor, 80).toUpperCase(), TREINAMENTO: L.txt(b.nomeExcel || m.treinamento, 120).toUpperCase(), VALIDADE: validade };
+      if (isFinite(carga) && carga > 0) v['CARGA HORARIA'] = carga;
+      const campos = destino === 'terceiro' ? ['TIPO', 'CATEGORIA', 'SUBCATEGORIA', 'MULTIPLICADOR', 'FORNECEDOR'] : ['ORIGEM', 'FORNECEDOR'];
+      campos.forEach(c => { const x = L.txt(b.extra && b.extra[c], 60).toUpperCase(); if (x) v[c] = x; });
+
+      const loteId = id + '-' + Date.now().toString(36);
+      const lote = { loteId, tipo: destino, tabelaCadastro: TAB_CAD[destino], gerado: new Date().toISOString(), linhas: nomes.map(n => ({ nome: n, treinamento: v.TREINAMENTO, tabela, data: m.data, valores: v })) };
+      if (b.simular) return L.enviar(res, 200, { ok: true, simulado: true, lote });
+
+      const f = faltando();
+      if (f.length) return L.enviar(res, 503, { erro: 'O envio por e-mail ainda não foi configurado no servidor. Faltam as variáveis: ' + f.join(', ') + '.', faltando: f });
+      await M.enviarEmail({
+        user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD, para: process.env.ATU_DESTINO,
+        assunto: `[LISTA-PRESENCA] ${process.env.ATU_CODIGO} ${loteId}`,
+        texto: `Lote ${loteId}\nDestino: ${destino === 'terceiro' ? 'terceiros fixos' : 'colaboradores'} · aba ${tabela}\nTreinamento: ${v.TREINAMENTO} · ${m.data}\nPessoas: ${nomes.length}\n`,
+        anexoNome: `lote_${loteId}.json`, anexoConteudo: JSON.stringify(lote)
+      });
+      const reg = { em: Date.now(), lote: loteId, destino, tabela, qtd: nomes.length };
+      await L.redis(['HSET', ENVIADOS, id, JSON.stringify(reg)]);
+      return L.enviar(res, 200, { ok: true, enviado: reg });
+    }
+    return L.enviar(res, 400, { erro: 'Ação inválida' });
+  } catch (err) {
+    return L.enviar(res, 500, { erro: /smtp|ENOTFOUND|ECONN|ETIMEDOUT/i.test(String(err && err.message)) ? 'Falha ao enviar o e-mail (confira GMAIL_USER e a senha de app).' : 'Falha ao acessar o armazenamento' });
+  }
+};
