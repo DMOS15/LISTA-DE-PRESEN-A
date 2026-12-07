@@ -102,7 +102,7 @@ module.exports = async (req, res) => {
         user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD, para: process.env.ATU_DESTINO,
         assunto: `[LISTA-PRESENCA] ${process.env.ATU_CODIGO} ${loteId}`,
         texto: `Lote ${loteId}\nDestino: ${destino === 'terceiro' ? 'terceiros fixos' : 'colaboradores'} · aba ${tabela}\nTreinamento: ${v.TREINAMENTO} · ${m.data}\nPessoas: ${nomes.length}\n`,
-        anexoNome: `lote_${loteId}.json`, anexoConteudo: JSON.stringify(lote)
+        anexoNome: `lote_${loteId}.txt`, anexoConteudo: JSON.stringify(lote)
       });
       const reg = { em: Date.now(), lote: loteId, destino, tabela, qtd: nomes.length };
       await L.redis(['HSET', ENVIADOS, id, JSON.stringify(reg)]);
