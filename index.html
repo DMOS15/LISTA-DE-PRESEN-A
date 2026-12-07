@@ -212,6 +212,40 @@ table.pg button.icon{padding:2px 7px;font-size:13px}
 #pres .placar b{font-size:40px;font-weight:500;line-height:1;display:block}
 #pres .placar span{font-size:15px}
 #pres.mouse{cursor:default}
+#pcon{position:fixed;inset:0;z-index:9998;background:#1e1b16;color:#fcf9f4;display:none;flex-direction:column;padding:12px 16px;gap:10px}
+#pcon.on{display:flex}
+#pcon .ptop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#pcon .ptop b{font-family:var(--h);text-transform:uppercase;font-weight:500;font-size:22px;letter-spacing:.04em}
+#pcon .ptop span{font-size:13px;color:var(--latte)}
+#pcon .ptop .sp{margin-left:auto;display:flex;gap:8px}
+#pcon button{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--latte);background:transparent;color:#fcf9f4;padding:7px 14px;cursor:pointer}
+#pcon button:hover{background:rgba(252,249,244,.12)}
+#pcon button.pr{background:var(--latte);color:var(--doppio)}
+#pcon .pmain{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+#pcon .pcur{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}
+#pcon .pcur img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+#pcon .live{position:absolute;left:10px;top:10px;background:#c0392b;color:#fff;font-size:11px;font-weight:700;letter-spacing:.12em;padding:2px 8px}
+#pcon .pnav{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:10px}
+#pcon .pnav button{font-size:18px;padding:10px 26px;background:rgba(30,27,22,.82)}
+#pcon .pnav button.pr{background:var(--latte);color:var(--doppio)}
+#pcon .pnum{white-space:nowrap}#pcon .prow{flex-wrap:wrap;gap:12px 20px}#pcon .prow .pnum{font-size:38px}
+#pcon .pside{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+#pcon .pbox{border:1px solid rgba(211,186,145,.4);padding:10px 12px}
+#pcon .pbox label{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--latte);margin-bottom:6px}
+#pcon .pbox img{width:100%;display:block;background:#000;aspect-ratio:16/9;object-fit:contain}
+#pcon .pnum{font-family:var(--h);font-size:44px;line-height:1;letter-spacing:.03em}
+#pcon .prow{display:flex;gap:16px;align-items:flex-end}
+#pcon .prow small{display:block;font-size:11px;letter-spacing:.1em;color:var(--latte);text-transform:uppercase}
+#pcon .pplacar{display:none}
+#pcon .pplacar .pnum{color:#9fd49b}
+#pcon .pthumbs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+#pcon .pthumbs button{flex:0 0 auto;padding:0;border:2px solid transparent;position:relative}
+#pcon .pthumbs button img{width:112px;height:63px;object-fit:cover;display:block}
+#pcon .pthumbs button span{position:absolute;left:3px;bottom:3px;background:rgba(0,0,0,.75);font-size:11px;padding:0 5px}
+#pcon .pthumbs button.on{border-color:var(--latte)}
+#pcon .pthumbs button.qr::after{content:"QR";position:absolute;right:3px;top:3px;background:var(--latte);color:var(--doppio);font-size:10px;font-weight:700;padding:0 4px}
+@media(max-width:900px){#pcon .pmain{grid-template-columns:1fr}#pcon .pside{display:none}}
+
 .intst{border:1px solid var(--line);background:var(--crema);padding:14px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .intst b.big{font-family:var(--h);text-transform:uppercase;font-weight:500;font-size:22px;letter-spacing:.03em}
 .intst .dotv{width:10px;height:10px;border-radius:50%;background:#3c8a3a;box-shadow:0 0 0 4px rgba(60,138,58,.2);animation:pulse 1.6s infinite}
@@ -476,11 +510,11 @@ table.noxl .xcol{display:none}
 </section>
 <section class="card">
   <div class="sh"><span class="num">2</span><h2>Apresentação</h2>
-    <div class="slsec"><button class="small" data-sec="1" onclick="slIr(1)">Segurança</button><button class="small" data-sec="33" onclick="slIr(33)">Meio Ambiente</button></div></div>
+    <div class="slsec"><button class="small" data-sec="1" onclick="slIr(1)">Segurança</button><button class="small" data-sec="34" onclick="slIr(34)">Meio Ambiente</button></div></div>
   <div class="stage" id="slStage"><img id="slImg" alt="Slide da apresentação"><div class="zona e" onclick="event.stopPropagation();slMover(-1)"></div><div class="zona d" onclick="event.stopPropagation();slMover(1)"></div></div>
-  <div class="slctl"><button class="small" onclick="slMover(-1)">◀ Anterior</button><span class="cnt" id="slCnt"></span><button class="small" onclick="slMover(1)">Próximo ▶</button><button class="primary" onclick="slApresentar()" style="margin-left:auto">▶ Apresentar em tela cheia</button></div>
+  <div class="slctl"><button class="small" onclick="slMover(-1)">◀ Anterior</button><span class="cnt" id="slCnt"></span><button class="small" onclick="slMover(1)">Próximo ▶</button><button class="small" onclick="slApresentar()" style="margin-left:auto" title="Mostra só o slide, em tela cheia, nesta tela">Tela cheia nesta tela</button><button class="primary" onclick="pcIniciar()">▶ Apresentar com tela do apresentador</button></div>
   <div class="thumbs" id="slThumbs"></div>
-  <p class="hint">Em tela cheia: <b>→</b>, <b>espaço</b> ou o passador de slides avançam; <b>←</b> volta; <b>Esc</b> sai. Nos slides de QR code aparece quantos já enviaram a avaliação. Os QR codes levam para <span id="intLink"></span>.</p>
+  <p class="hint"><b>Apresentar</b> abre a tela da plateia em outra janela (arraste para o projetor ou segundo monitor e clique nela para a tela cheia) e deixa <b>nesta tela</b> o controle: slide atual, próximo slide, cronômetro e quantos já enviaram a avaliação. Setas, espaço e o passador de slides avançam; Esc encerra. Os QR codes levam para <span id="intLink"></span>.</p>
 </section>
 <section class="card">
   <div class="sh"><span class="num">3</span><h2>Resultados das avaliações</h2>
@@ -491,6 +525,13 @@ table.noxl .xcol{display:none}
   <p class="hint">Aprovação com <b>70%</b> ou mais em cada avaliação. Vale a melhor nota; a coluna mostra também quantas tentativas a pessoa fez. A tabela se atualiza sozinha a cada 10 segundos.</p>
 </section>
 </div>
+<div id="pcon"><div class="ptop"><b id="pcTit">Apresentação</b><span id="pcSt"></span><div class="sp"><button onclick="pcPlateia(true)">Abrir tela da plateia</button><button onclick="pcEncerrar()" class="pr">Encerrar apresentação</button></div></div>
+<div class="pmain"><div class="pcur"><img id="pcImg" alt=""><span class="live">AO VIVO</span><div class="pnav"><button onclick="slMover(-1)">◀ Voltar</button><button class="pr" onclick="slMover(1)">Avançar ▶</button></div></div>
+<div class="pside"><div class="pbox"><label>Próximo slide</label><img id="pcNext" alt=""></div>
+<div class="pbox"><div class="prow"><div><small>Slide</small><div class="pnum" id="pcCnt"></div></div><div><small>Tempo</small><div class="pnum" id="pcTimer" style="cursor:pointer" title="Clique para zerar" onclick="pcT0=Date.now()">00:00</div></div><div><small>Hora</small><div class="pnum" id="pcClock"></div></div></div></div>
+<div class="pbox pplacar" id="pcPlacar"><label>Avaliação por QR code</label><div class="pnum" id="pcPN"></div><span id="pcPT" style="font-size:13px"></span></div>
+<div class="pbox" style="font-size:12px;color:var(--latte);line-height:1.6"><b style="color:#fcf9f4">Atalhos</b><br>→ espaço Enter: avançar<br>← Backspace: voltar<br>Home / End: primeiro / último<br>Esc: encerrar</div></div></div>
+<div class="pthumbs" id="pcThumbs"></div></div>
 <div id="pres" onclick="slMover(1)"><img id="presImg" alt=""><div class="placar" id="presPlacar"><b id="presPN"></b><span id="presPT"></span></div><div class="pbar" id="presBar"></div><div class="ptip" id="presTip"></div></div>
 </div>
 <div class="view" id="v-cad" style="display:none">
@@ -904,7 +945,7 @@ const nomeOk=x=>normNome(x).split(' ').filter(w=>w.length>=2).length>=2;
 
 
 /* ---------- Integração (onboarding): apresentação + avaliações ---------- */
-const SL_N=51,SL_QR={32:'seg',51:'amb'},SL_SEC=n=>n>=33?33:1;
+const SL_N=52,SL_QR={33:'seg',52:'amb'},SL_SEC=n=>n>=34?34:1;
 let slAt=1,pinInt='',intDados=null,intTurmaAtiva=null,intRes=[],tInt=null,tPlacar=null,intEdit=false,intFontes=[];
 try{pinInt=sessionStorage.getItem('pin-int')||''}catch(e){}
 const slSrc=n=>'onboarding/s'+String(n).padStart(2,'0')+'.jpg';
@@ -923,7 +964,7 @@ function intAbrir(){
   $('intLockCard').style.display='none';$('intPan').style.display='';
   slDesenhar();intCarregar();clearInterval(tInt);tInt=setInterval(()=>{if(!document.hidden&&aba==='int'&&pinInt)intResultados(true)},10000);
 }
-function intPausa(){clearInterval(tInt)}
+function intPausa(){clearInterval(tInt);if(pcOn)pcEncerrar()}
 async function intLiberar(){
   const p=$('intPinIn').value;if(!p)return;$('intPinIn').value='';$('intLockMsg').textContent='Conferindo…';
   pinInt=p;
@@ -1012,6 +1053,45 @@ function intCsv(){
   const csv='﻿'+linhas.map(l=>l.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='avaliacoes_'+t.replace(/[^A-Za-z0-9À-ú]+/g,'_').slice(0,50)+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
+
+/* modo apresentador: este painel controla; a tela da plateia é outra janela (apresentacao.html) sincronizada por BroadcastChannel */
+let pcOn=false,pcCh=null,pcWin=null,pcT0=0,pcTick=null,pcPoll=null,pcPlac=null;
+function pcIniciar(){
+  pcOn=true;pcT0=Date.now();$('pcon').classList.add('on');
+  $('pcTit').textContent=intTurmaAtiva?intTurmaAtiva.titulo:'Apresentação';
+  const th=$('pcThumbs');th.innerHTML=Array.from({length:SL_N},(_,k)=>`<button data-n="${k+1}" class="${SL_QR[k+1]?'qr':''}" onclick="slIr(${k+1})"><img loading="lazy" src="${slSrc(k+1)}" alt=""><span>${k+1}</span></button>`).join('');
+  try{pcCh=pcCh||new BroadcastChannel('integ-pres');pcCh.onmessage=e=>{if(e.data&&e.data.t==='hello')pcEnviar()}}catch(e){pcCh=null}
+  pcPlateia(false);pcDesenhar();
+  clearInterval(pcTick);pcTick=setInterval(()=>{const s=Math.floor((Date.now()-pcT0)/1000);$('pcTimer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('pcClock').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})},500);
+}
+async function pcPlateia(reabrir){
+  if(pcWin&&!pcWin.closed){if(reabrir)pcWin.focus();pcEnviar();$('pcSt').textContent='Tela da plateia aberta';return}
+  pcWin=window.open('apresentacao.html','integ-plateia','popup=yes,width=1280,height=720');
+  if(!pcWin){$('pcSt').textContent='O navegador bloqueou a janela da plateia: permita pop-ups para este site e clique em "Abrir tela da plateia".';return}
+  $('pcSt').textContent='Tela da plateia aberta. Arraste-a para o projetor e clique nela para a tela cheia.';
+  try{
+    if(window.getScreenDetails){const d=await getScreenDetails(),sec=d.screens.find(x=>x!==d.currentScreen);
+      if(sec&&pcWin&&!pcWin.closed){pcWin.moveTo(sec.availLeft,sec.availTop);pcWin.resizeTo(sec.availWidth,sec.availHeight);$('pcSt').textContent='Tela da plateia aberta no segundo monitor. Clique nela para a tela cheia.'}}
+  }catch(e){}
+  setTimeout(pcEnviar,600);
+}
+function pcEnviar(){if(pcCh&&pcOn)pcCh.postMessage({t:'state',slide:slAt,n:SL_N,placar:pcPlac})}
+function pcDesenhar(){
+  $('pcImg').src=slSrc(slAt);$('pcNext').src=slAt<SL_N?slSrc(slAt+1):'';$('pcNext').style.visibility=slAt<SL_N?'':'hidden';
+  $('pcCnt').textContent=slAt+' / '+SL_N;
+  document.querySelectorAll('#pcThumbs button').forEach(b=>b.classList.toggle('on',+b.dataset.n===slAt));
+  const on=document.querySelector('#pcThumbs button.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+  [slAt+2,slAt+3].forEach(n=>{if(n<=SL_N){const i=new Image();i.src=slSrc(n)}});
+  clearInterval(pcPoll);pcPlac=null;$('pcPlacar').style.display='none';
+  const pr=SL_QR[slAt];
+  if(pr&&intTurmaAtiva){const f=async()=>{try{const j=await intApi({acao:'placar',id:intTurmaAtiva.id,prova:pr});pcPlac={a:j.total?j.enviados+' de '+j.total:String(j.enviados),b:j.total?'já enviaram a avaliação':(j.enviados===1?'pessoa já enviou a avaliação':'pessoas já enviaram a avaliação')};$('pcPN').textContent=pcPlac.a;$('pcPT').textContent=pcPlac.b;$('pcPlacar').style.display='block';pcEnviar()}catch(e){}};f();pcPoll=setInterval(f,4000)}
+  pcEnviar();
+}
+function pcEncerrar(){
+  pcOn=false;$('pcon').classList.remove('on');clearInterval(pcTick);clearInterval(pcPoll);
+  try{if(pcCh)pcCh.postMessage({t:'fim'})}catch(e){}
+  if(pcWin&&!pcWin.closed){try{pcWin.close()}catch(e){}}pcWin=null;
+}
 /* apresentação */
 function slDesenhar(){
   const th=$('slThumbs');
@@ -1022,10 +1102,11 @@ function slDesenhar(){
   const on=th.querySelector('button.on');if(on&&aba==='int')on.scrollIntoView({inline:'center',block:'nearest'});
   [slAt+1,slAt+2].forEach(n=>{if(n<=SL_N){const i=new Image();i.src=slSrc(n)}});
   if($('pres').classList.contains('on'))presDesenhar();
+  if(pcOn)pcDesenhar();
 }
 function slIr(n){slAt=Math.max(1,Math.min(SL_N,n));slDesenhar()}
 function slMover(d){slIr(slAt+d)}
-$('slStage').addEventListener('click',()=>slApresentar());
+$('slStage').addEventListener('click',()=>pcIniciar());
 function slApresentar(){
   const p=$('pres');p.classList.add('on');presDesenhar();
   const fs=p.requestFullscreen||p.webkitRequestFullscreen;if(fs)try{fs.call(p).catch(()=>{})}catch(e){}
@@ -1046,7 +1127,8 @@ document.addEventListener('keydown',e=>{
   else if(['ArrowLeft','PageUp','Backspace','ArrowUp'].includes(e.key)){e.preventDefault();slMover(-1)}
   else if(e.key==='Home'){slIr(1)}else if(e.key==='End'){slIr(SL_N)}
   else if(e.key==='Escape'&&pres){presSair()}
-  else if((e.key==='f'||e.key==='F5')&&!pres){e.preventDefault();slApresentar()}
+  else if(e.key==='Escape'&&pcOn){pcEncerrar()}
+  else if((e.key==='f'||e.key==='F5')&&!pres&&!pcOn){e.preventDefault();pcIniciar()}
 });
 /* ---------- cadastro SHECard: lê o dados.json já publicado (só leitura; nada é gravado no servidor) ---------- */
 const SHE_URL='https://dmos15.github.io/treinamentos-colaboradores/dados.json';

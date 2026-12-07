@@ -170,7 +170,7 @@ function confirmarManual(){
 }
 function salvarNome(){try{localStorage.setItem(K(),nome)}catch(e){}}
 function trocarNome(){try{localStorage.removeItem(K())}catch(e){}nome='';const tem=turma&&turma.nomes&&turma.nomes.length;modoManual(!tem);$('busca').value='';desenharNomes();tela('tNome')}
-function depoisNome(){if(pIni&&!feitas[pIni+'|'+nome])comecar(pIni);else escolher()}
+function depoisNome(){if(pIni)comecar(pIni);else escolher()}
 function escolher(){
   $('eNome').textContent=nome;
   $('escolha').innerHTML=Object.entries(D.provas).map(([k,p])=>{const f=feitas[k+'|'+nome];return `<button class="${f?'feito':''}" onclick="comecar('${k}')"><b>${esc(p.titulo)}${f?`<span class="tag">${f.aprovado?'aprovado':'refazer'} · ${f.nota}%</span>`:''}</b><span>${f?(f.aprovado?'Você já fez. Toque para refazer, se quiser.':'Você não atingiu o mínimo de '+p.minimo+'%. Toque para refazer.'):p.perguntas.length+' perguntas · mínimo para aprovação: '+p.minimo+'%'}</span></button>`}).join('');
@@ -206,11 +206,11 @@ async function mover(d){
   }catch(e){$('qErro').textContent=(e.message==='Failed to fetch'?'Sem conexão. Confira a internet e toque em Enviar de novo.':e.message);$('qVai').disabled=false;$('qVai').textContent='Enviar respostas'}
 }
 function resultado(j){
-  const p=D.provas[prova],outra=Object.keys(D.provas).find(k=>k!==prova&&!feitas[k+'|'+nome]);
+  const p=D.provas[prova];
   $('rNota').classList.toggle('rep',!j.aprovado);$('rPct').textContent=j.nota+'%';$('rAc').textContent=j.acertos+' de '+j.total+' acertos';
   $('rTit').textContent=j.aprovado?'Aprovado!':'Ainda não foi desta vez';
-  $('rMsg').innerHTML=j.aprovado?`Parabéns, <b>${esc(nome)}</b>. Sua ${esc(p.titulo.toLowerCase())} foi registrada.`:`O mínimo é ${j.minimo}%. Revise as respostas abaixo e faça de novo. Em caso de dúvida, pergunte à equipe de SHE.`;
-  $('rBtns').innerHTML=(j.aprovado?'':`<button class="b p" onclick="comecar('${prova}')">Refazer a avaliação</button>`)+(outra?`<button class="b${j.aprovado?' p':''}" onclick="comecar('${outra}')">Fazer a ${esc(D.provas[outra].titulo.replace('Avaliação de ','de '))}</button>`:`<button class="b" onclick="escolher()">Ver avaliações</button>`);
+  $('rMsg').innerHTML=j.aprovado?`Parabéns, <b>${esc(nome)}</b>. Sua ${esc(p.titulo.toLowerCase())} foi registrada.${pIni==='seg'?'<br><br>A avaliação de Meio Ambiente é feita no <b>final da apresentação de Meio Ambiente</b>: escaneie o QR code de lá.':(pIni?'<br><br>Você já pode fechar esta página.':'')}`:`O mínimo é ${j.minimo}%. Revise as respostas abaixo e faça de novo. Em caso de dúvida, pergunte à equipe de SHE.`;
+  $('rBtns').innerHTML=j.aprovado?(pIni?'':`<button class="b" onclick="escolher()">Ver avaliações</button>`):`<button class="b p" onclick="comecar('${prova}')">Refazer a avaliação</button>`;
   $('rCorr').innerHTML='<h2 style="margin-top:14px">Correção</h2>'+j.correcao.map((c,i)=>`<div><b>${i+1}. ${esc(c.q)}</b><span class="${c.ok?'ok':'no'}">${c.ok?'✔ ':'✘ Sua resposta: '+esc(c.sua)+'<br>✔ Correta: '}${esc(c.certa)}</span></div>`).join('');
   tela('tRes');
 }

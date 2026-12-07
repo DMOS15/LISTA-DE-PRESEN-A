@@ -14,7 +14,7 @@ const PROVAS = {
       { q: 'Sobre o telefone celular, qual regra vale na fábrica?', o: ['Pode ser usado em qualquer lugar, desde que com fone', 'É proibido portar celular nas áreas produtivas; nas demais áreas, use-o parado', 'Só é proibido durante a noite', 'Pode ser usado andando, desde que com atenção'], c: 1 },
       { q: 'Sobre a recusa ao trabalho, é correto afirmar:', o: ['Só o supervisor pode recusar uma atividade', 'Recusar uma atividade gera punição automática', 'Todo associado e prestador pode e deve recusar uma atividade de risco sem treinamento, autorização ou controles, comunicando o supervisor ou a SHE', 'A recusa só vale para terceiros'], c: 2 },
       { q: 'Quando o alarme de emergência toca (etapa 1), o que a população geral faz?', o: ['Sai correndo para a rua', 'Mantém as atividades em estado de atenção e só evacua quando o brigadista indicar', 'Vai até o painel da central de alarme', 'Volta para casa'], c: 1 },
-      { q: 'Na evacuação geral, para onde as pessoas devem ir?', o: ['Para o refeitório', 'Para o estacionamento dos fundos', 'Para o ponto de encontro próximo à entrada principal do galpão', 'Cada um escolhe o local mais seguro'], c: 2 }
+      { q: 'Na evacuação geral, para onde as pessoas devem ir?', o: ['Para o refeitório', 'Para o estacionamento dos fundos', 'Para um dos pontos de encontro: a recepção ou a frente da entrada do galpão', 'Cada um escolhe o local que achar mais seguro'], c: 2 }
     ]
   },
   amb: {

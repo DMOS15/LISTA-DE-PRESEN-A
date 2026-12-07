@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apresentação · Onboarding SHE</title>
+<style>
+:root{--flat:#fcf9f4;--latte:#d3ba91;--doppio:#3f3a31;--h:"Alternate Gothic Pro No.3","Tw Cen MT Condensed","Roboto Condensed","Arial Narrow",sans-serif}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Helvetica Neue",Arial,sans-serif}
+#img{width:100vw;height:100vh;object-fit:contain;display:block}
+#espera{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--latte);font-size:22px;text-align:center;padding:30px}
+.placar{position:fixed;right:5.8%;bottom:3.5%;text-align:right;background:rgba(252,249,244,.96);color:var(--doppio);padding:12px 18px;font-family:var(--h);text-transform:uppercase;letter-spacing:.03em;display:none;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.placar b{font-size:40px;font-weight:500;line-height:1;display:block}
+.placar span{font-size:15px}
+#dica{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:rgba(30,27,22,.92);color:var(--flat);border:1px solid var(--latte);padding:10px 18px;font-size:15px;cursor:pointer;transition:opacity .4s}
+body.cheia{cursor:none}
+body.cheia #dica{display:none}
+</style>
+</head>
+<body>
+<img id="img" alt="" style="display:none">
+<div id="espera">Aguardando o apresentador…<br><small style="font-size:14px;opacity:.7">Esta janela é controlada pela tela do apresentador na aba Integração.</small></div>
+<div class="placar" id="placar"><b id="pa"></b><span id="pb"></span></div>
+<div id="dica" onclick="cheia()">Clique aqui (ou pressione F) para a tela cheia</div>
+<script>
+const $=id=>document.getElementById(id);
+const src=n=>'onboarding/s'+String(n).padStart(2,'0')+'.jpg';
+let ch=null;
+function cheia(){const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e).catch(()=>{})}
+document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('cheia',!!document.fullscreenElement));
+document.addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')cheia()});
+document.addEventListener('dblclick',()=>document.fullscreenElement?document.exitFullscreen():cheia());
+function mostrar(m){
+  $('espera').style.display='none';const i=$('img');i.style.display='block';i.src=src(m.slide);
+  [m.slide+1,m.slide+2].forEach(n=>{if(n<=m.n){const x=new Image();x.src=src(n)}});
+  const p=$('placar');if(m.placar){$('pa').textContent=m.placar.a;$('pb').textContent=m.placar.b;p.style.display='block'}else p.style.display='none';
+}
+try{
+  ch=new BroadcastChannel('integ-pres');
+  ch.onmessage=e=>{const m=e.data||{};if(m.t==='state')mostrar(m);else if(m.t==='fim'){try{window.close()}catch(x){}$('img').style.display='none';$('placar').style.display='none';$('espera').style.display='flex';$('espera').textContent='Apresentação encerrada.'}};
+  ch.postMessage({t:'hello'});
+}catch(e){$('espera').textContent='Este navegador não permite a tela do apresentador. Use "Tela cheia nesta tela".'}
+setTimeout(()=>{$('dica').style.opacity=document.fullscreenElement?0:1},100);
+</script>
+</body>
+</html>
