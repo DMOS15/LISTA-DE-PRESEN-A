@@ -25,7 +25,7 @@ function montarMensagem({ de, para, assunto, texto, anexoNome, anexoConteudo }) 
     'From: ' + de, 'To: ' + para, 'Subject: ' + cab(assunto), 'MIME-Version: 1.0', 'Date: ' + new Date().toUTCString(),
     'Content-Type: multipart/mixed; boundary="' + lim + '"', '',
     '--' + lim, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', quebra(b64(texto)), '',
-    '--' + lim, 'Content-Type: application/json; name="' + anexoNome + '"', 'Content-Transfer-Encoding: base64',
+    '--' + lim, 'Content-Type: text/plain; charset=UTF-8; name="' + anexoNome + '"', 'Content-Transfer-Encoding: base64',
     'Content-Disposition: attachment; filename="' + anexoNome + '"', '', quebra(b64(anexoConteudo)), '',
     '--' + lim + '--', ''
   ];
