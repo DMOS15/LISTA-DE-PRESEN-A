@@ -18,7 +18,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid va
 <main>
 <div class="bar"><button onclick="window.print()">Imprimir ou salvar em PDF</button><button onclick="window.close();if(!window.closed)location.href='./'">Voltar ao site</button></div>
 <nav class="toc"><b>Neste manual</b>
-<a href="#s1">1. Para que serve o site</a><a href="#s2">2. Gerar a lista impressa</a><a href="#s3">3. Cadastros (treinamentos, instrutores, departamentos)</a><a href="#s4">4. Presença digital</a><a href="#s5">5. Como o participante assina</a><a href="#s6">6. Presença física: QR, foto e conferência</a><a href="#s7">7. Histórico, registros por pessoa e backup</a><a href="#s8">8. Problemas comuns</a><a href="#s9">9. Boas práticas e privacidade</a></nav>
+<a href="#s1">1. Para que serve o site</a><a href="#s2">2. Gerar a lista impressa</a><a href="#s3">3. Cadastros (treinamentos, instrutores, departamentos)</a><a href="#s4">4. Presença digital</a><a href="#s5">5. Como o participante assina</a><a href="#s6">6. Presença física: QR, foto e conferência</a><a href="#s7">7. Histórico, registros por pessoa e backup</a><a href="#s7b">7.1 Atualização dos Excel</a><a href="#s8">8. Problemas comuns</a><a href="#s9">9. Boas práticas e privacidade</a></nav>
 
 <h2 id="s1">1. Para que serve o site</h2>
 <p>O site monta o formulário <b>FRM-01-032 (Registro de Treinamento)</b> sozinho. Você escolhe treinamento e instrutor, digita (ou cola do Excel) os nomes e baixa o PDF pronto para imprimir. Tudo é gratuito, roda no navegador e não precisa instalar nada.</p>
@@ -52,6 +52,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid va
 <h2 id="s3">3. Cadastros</h2>
 <ul><li><b>Treinamentos</b>: clique no nome, na carga, no departamento ou no <b>conteúdo do treinamento</b> da linha para editar (o conteúdo aparece sozinho na lista do modelo novo); X exclui. Para incluir: nome, carga em horas, departamento e <b>+ Adicionar</b>. As mudanças são publicadas sozinhas para todos; <b>Publicar para todos</b> força na hora.</li>
 <li><b>Desfazer última publicação</b> volta ao cadastro anterior. <b>Exportar</b> baixa um arquivo de segurança (.json) e <b>Importar</b> carrega um arquivo exportado.</li>
+<li>Coluna <b>Excel (atualização)</b>: validade em dias, aba do Excel (colaboradores e terceiros fixos) e nome do treinamento no Excel, quando for diferente. É o que a aba Atualização usa para montar o envio.</li>
 <li><b>Instrutores</b>: mesmo funcionamento (nome completo, departamento, <b>+ Adicionar</b>, X para remover).</li>
 <li><b>Departamentos e PINs</b> (só responsável de SHE): quadro protegido pelo PIN mestre. Digite o PIN mestre e clique em <b>Liberar</b>; crie departamentos, defina ou remova PINs e use <b>Bloquear</b> ao terminar.</li></ul>
 <div class="box warn">Esqueceu o PIN do departamento? Peça ao responsável de SHE para definir um novo. Não existe recuperar senha.</div>
@@ -95,6 +96,13 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid va
 <li><b>Backup (ZIP)</b>: o botão <b>Baixar backup (ZIP)</b> baixa as listas que estão filtradas na tela, em PDF, organizadas em pastas <code>ANO / MÊS</code>. Cada arquivo se chama <code>AAAA-MM-DD - Nome do treinamento.pdf</code>. Sem filtro, baixa tudo (uma pasta por ano, subpastas por mês). Com o filtro de um mês, baixa só aquele mês. Nas listas físicas concluídas o PDF mostra PRESENTE/AUSENTE de cada pessoa e inclui a foto da lista; nas digitais, as assinaturas.</li>
 <li><b>Registros por pessoa</b>: uma linha por pessoa e treinamento (listas concluídas). Filtre por nome, RE, treinamento, datas e situação (presentes ou ausentes). <b>Baixar planilha</b> gera um CSV que abre no Excel, base para alimentar a planilha de controle (Chicard).</li></ul>
 <div class="box">Por privacidade, na tela aparecem só o primeiro e o último nome. O nome completo fica no PDF e no registro interno.</div>
+
+<h2 id="s7b">7.1 Atualização dos Excel de treinamentos (só responsável de SHE)</h2>
+<ul><li>Aba <b>Atualização</b>: abre só com o <b>PIN mestre</b>. Mostra as listas <b>concluídas</b> (física com foto conferida ou digital encerrada) de todos os departamentos e se já foram enviadas.</li>
+<li>Em <b>Revisar e enviar</b>, confira o destino (<b>colaboradores</b> ou <b>terceiros fixos</b>), a aba do Excel, o nome do treinamento, a validade em dias, a carga e os campos do Excel. Desmarque quem não deve ser lançado (por exemplo, terceiro temporário). Esses dados vêm do cadastro do treinamento (coluna <b>Excel (atualização)</b> em Cadastros) e você pode ajustar na hora.</li>
+<li><b>Ver lote (teste)</b> mostra o que seria enviado, sem enviar. <b>Enviar para o Excel</b> manda um e-mail com o lote; o Power Automate acrescenta as linhas. Nunca apaga nem troca linha: quem já tinha o treinamento fica como <b>RECICLADO</b> (histórico) e o novo entra como <b>APROVADO</b>.</li>
+<li>O nome precisa ser igual ao do cadastro do Excel. O que não bater volta como pendência no e-mail de resultado. Linhas repetidas (mesma pessoa e mesma data) são ignoradas.</li></ul>
+<div class="box warn">Antes de usar com dados reais, a integração precisa ser homologada pela TI e pelo Jurídico. Os testes usam planilhas e nomes fictícios.</div>
 
 <h2 id="s8">8. Problemas comuns</h2>
 <table><tr><th>Situação</th><th>O que fazer</th></tr>

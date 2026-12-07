@@ -138,6 +138,10 @@ td select{width:100%;padding:6px 8px;border-color:transparent;background:transpa
 .depbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.depbar b{font-size:16px}
 .pinbox{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}.pinbox input{width:170px}
 td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:1px solid var(--latte);background:var(--flat);width:120px}
+.xl{min-width:190px}.xl label{display:block;font-size:11px;color:var(--mocha);margin:0 0 4px}.xl input{margin-top:1px;font-size:12px;padding:4px 6px}
+.atu table{width:100%;border-collapse:collapse}.atu td,.atu th{padding:6px 8px;border-bottom:1px solid var(--latte);text-align:left;font-size:13px}.atu .ok{color:var(--focus);font-weight:600}.atu .pend{color:var(--mocha)}
+.atuf{border:1px solid var(--latte);border-radius:6px;background:var(--crema);padding:12px;margin-top:12px}.atuf .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px}.atuf label{font-size:12px;color:var(--mocha);display:block}.atuf input[type=text],.atuf select{margin-top:2px}
+.atuf .pp{max-height:200px;overflow:auto;border:1px solid var(--latte);background:var(--flat);border-radius:6px;padding:6px 10px;margin:8px 0}.atuf .pp label{display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;text-transform:none;letter-spacing:0;font-variant:normal;font-size:13px;color:var(--doppio);padding:2px 0}.atuf .pp input{width:auto;min-width:0;margin:0;flex:none}.atuf .add label{display:inline-flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0}.atuf .add input{width:auto;margin:0}.atuf pre{max-height:220px;overflow:auto;background:var(--flat);border:1px solid var(--latte);padding:8px;font-size:11px;border-radius:6px}
 .lock{max-width:380px;margin:6px 0 4px}.lock input{margin:6px 0}
 #qrbox{position:fixed;inset:0;background:rgba(63,58,49,.6);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
 #qrbox .in{background:var(--flat);border-radius:10px;padding:22px;max-width:420px;width:100%;text-align:center}
@@ -152,7 +156,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
   <div class="t"><h1>Gerador de Lista de Presença</h1><p>Registro de Treinamento · FRM-01-032</p></div>
   <div class="chips"><span class="chip"><b id="cLists">0</b> listas</span><span class="chip"><b id="cDate">—</b></span><span class="chip"><b id="cTrain">0</b> treinamentos</span><span class="chip"><b id="cInstr">0</b> instrutores</span></div>
 </header>
-<nav class="tabs"><button id="tabG" class="on" onclick="showTab('gerar')">Gerar listas</button><button id="tabC" onclick="showTab('cad')">Cadastros</button><button id="tabD" onclick="showTab('digital')">Presença digital<span class="dot" id="tabDn"></span></button><button id="tabF" onclick="showTab('fis')">Presença física<span class="dot" id="tabFn"></span></button><button id="tabH" onclick="showTab('hist')">Histórico</button></nav>
+<nav class="tabs"><button id="tabG" class="on" onclick="showTab('gerar')">Gerar listas</button><button id="tabC" onclick="showTab('cad')">Cadastros</button><button id="tabD" onclick="showTab('digital')">Presença digital<span class="dot" id="tabDn"></span></button><button id="tabF" onclick="showTab('fis')">Presença física<span class="dot" id="tabFn"></span></button><button id="tabH" onclick="showTab('hist')">Histórico</button><button id="tabA" onclick="showTab('atu')">Atualização</button></nav>
 
 <main>
 <div id="v-gerar">
@@ -198,7 +202,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
     <button class="small" onclick="exportCat()">Exportar</button>
     <button class="small" onclick="$('imp').click()">Importar</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
   <div class="filt"><label for="catDepF">Departamento</label><select id="catDepF"></select></div>
-  <div class="tw"><table><thead><tr><th>#</th><th>Treinamento</th><th>Carga horária (h)</th><th>Departamento</th><th>Conteúdo do treinamento</th><th></th></tr></thead><tbody id="catBody"></tbody></table></div>
+  <div class="tw"><table><thead><tr><th>#</th><th>Treinamento</th><th>Carga horária (h)</th><th>Departamento</th><th>Conteúdo do treinamento</th><th>Excel (atualização)</th><th></th></tr></thead><tbody id="catBody"></tbody></table></div>
   <div class="add">
     <input class="nm" id="newName" placeholder="Nome do novo treinamento">
     <input class="ch" id="newCarga" inputmode="decimal" placeholder="Carga (ex.: 0,5)">
@@ -242,6 +246,25 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
   <p class="hint">Cada departamento tem o seu PIN e só vê as próprias listas de presença digital. Departamento sem PIN próprio abre só com o PIN mestre. O PIN mestre é o <b>GESTAO_PIN</b> do Vercel e abre todos os departamentos.</p>
 </section>
 
+</div>
+<div id="v-atu" style="display:none" class="atu">
+<section class="card">
+  <div class="sh"><span class="num">★</span><h2>Atualização dos Excel de treinamentos</h2>
+    <button class="small" id="atuRec" onclick="atuCarregar()" style="display:none">Atualizar lista</button>
+    <button class="small" id="atuBlq" onclick="atuSair(true)" style="display:none">Bloquear</button></div>
+  <div id="atuLock" class="lock">
+    <p class="hint" style="margin-top:0">Área restrita à SHE. Digite o <b>PIN mestre</b> para enviar as presenças confirmadas para os Excel de treinamentos (colaboradores e terceiros fixos).</p>
+    <input type="password" id="atuPinIn" autocomplete="off" placeholder="PIN mestre">
+    <button class="primary" onclick="atuLiberar()">Liberar</button>
+    <p class="hint" id="atuLockMsg"></p>
+  </div>
+  <div id="atuPan" style="display:none">
+    <p class="hint" id="atuEmail"></p>
+    <div class="tw" style="height:auto;max-height:320px;overflow:auto"><table><thead><tr><th>Data</th><th>Treinamento</th><th>Departamento</th><th>Lista</th><th>Presentes</th><th>Situação</th><th></th></tr></thead><tbody id="atuBody"></tbody></table></div>
+    <div id="atuForm"></div>
+    <p class="hint">Só aparecem listas <b>concluídas</b> (física com foto conferida, ou digital encerrada). O envio manda um e-mail com o lote e o Power Automate acrescenta as linhas no Excel: nunca apaga nem troca linha. Quem já tinha o treinamento fica como <b>RECICLADO</b> (histórico) e o novo entra como <b>APROVADO</b>. O nome precisa ser igual ao do cadastro do Excel; o que não bater volta como pendência no e-mail de resultado.</p>
+  </div>
+</section>
 </div>
 <div id="v-digital" style="display:none">
 <section class="card">
@@ -433,9 +456,10 @@ function saveCat(mark){
   if(mark!==false&&apiOn){clearTimeout(pubTimer);pubTimer=setTimeout(()=>doPublish(false),1500)}
 }
 function updateSync(){const u=$('undoBtn');if(u)u.style.display=apiOn?'':'none';const c=$('syncChip');if(!c)return;c.textContent=publishing?'Publicando...':dirty?'Alterações não publicadas':'Cadastro oficial';c.className='chip'+(dirty||publishing?' warn':'')}
-function cleanCat(a){return a.map((x,i)=>({id:x.id!=null?x.id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi',conteudo:String(x.conteudo||'').trim().slice(0,600)})).filter(x=>x.nome&&x.carga!=null)}
-const catHash=a=>JSON.stringify(a.map(x=>[x.nome,x.carga,x.dep||'xi',x.conteudo||'']));
-function catJson(){return JSON.stringify(catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep,conteudo:t.conteudo||''})),null,1)}
+const xl=x=>({tabColab:String(x.tabColab||'').trim().slice(0,60),tabTerc:String(x.tabTerc||'').trim().slice(0,60),nomeExcel:String(x.nomeExcel||'').trim().slice(0,120),validade:Math.round(Number(x.validade))>0?Math.round(Number(x.validade)):0});
+function cleanCat(a){return a.map((x,i)=>({id:x.id!=null?x.id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi',conteudo:String(x.conteudo||'').trim().slice(0,600),...xl(x)})).filter(x=>x.nome&&x.carga!=null)}
+const catHash=a=>JSON.stringify(a.map(x=>[x.nome,x.carga,x.dep||'xi',x.conteudo||'',x.tabColab||'',x.tabTerc||'',x.nomeExcel||'',x.validade||0]));
+function catJson(){return JSON.stringify(catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep,conteudo:t.conteudo||'',...xl(t)})),null,1)}
 function applyRemote(cl,h){
   catalog=cl;uid=Math.max(1,...cl.map(x=>x.id+1));dirty=false;
   try{localStorage.setItem(KD,'');localStorage.setItem(KH,h)}catch(e){}
@@ -479,7 +503,7 @@ async function doPublish(manual){
   }
   declined=false;publishing=true;updateSync();
   try{
-    const r=await fetch('api/catalogo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha,itens:catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep,conteudo:t.conteudo||''}))})});
+    const r=await fetch('api/catalogo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha,itens:catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep,conteudo:t.conteudo||'',...xl(t)}))})});
     if(r.status===401){try{sessionStorage.removeItem('senha-edicao')}catch(e){}declined=true;toast('Senha incorreta. Nada foi publicado.',1)}
     else if(!r.ok){toast('Não consegui publicar agora. Tente de novo.',1)}
     else{
@@ -515,12 +539,13 @@ async function publishCat(){
 }
 function renderCat(){
   const b=$('catBody'),f=$('catDepF').value,rows=catalog.filter(t=>!f||t.dep===f);
-  if(!rows.length){b.innerHTML='<tr><td colspan="6" class="empty">Nenhum treinamento'+(f?' neste departamento':' cadastrado')+'. Adicione abaixo.</td></tr>'}
+  if(!rows.length){b.innerHTML='<tr><td colspan="7" class="empty">Nenhum treinamento'+(f?' neste departamento':' cadastrado')+'. Adicione abaixo.</td></tr>'}
   else b.innerHTML=rows.map((t,i)=>`<tr data-id="${t.id}"><td class="n">${i+1}</td>
     <td><input data-k="nome" value="${esc(t.nome)}" aria-label="Nome do treinamento"></td>
     <td class="c"><input data-k="carga" inputmode="decimal" value="${fmtNum(t.carga)}" aria-label="Carga horária"></td>
     <td class="c"><select data-k="dep" aria-label="Departamento">${depOpts(t.dep)}</select></td>
     <td><textarea data-k="conteudo" rows="2" maxlength="600" placeholder="O que será tratado neste treinamento" aria-label="Conteúdo do treinamento">${esc(t.conteudo||'')}</textarea></td>
+    <td class="xl"><label>Validade (dias)<input data-k="validade" inputmode="numeric" maxlength="4" value="${t.validade||''}" placeholder="365"></label><label>Aba – colaboradores<input data-k="tabColab" maxlength="60" value="${esc(t.tabColab||'')}" placeholder="ex.: LOTOTO"></label><label>Aba – terceiros fixos<input data-k="tabTerc" maxlength="60" value="${esc(t.tabTerc||'')}" placeholder="ex.: LOTOTO"></label><label>Nome no Excel (se diferente)<input data-k="nomeExcel" maxlength="120" value="${esc(t.nomeExcel||'')}" placeholder="igual ao nome ao lado"></label></td>
     <td class="a"><button class="icon danger" title="Excluir" onclick="delTraining(${t.id})">✕</button></td></tr>`).join('');
   $('cTrain').textContent=catalog.length;
 }
@@ -531,6 +556,9 @@ $('catBody').addEventListener('input',e=>{
   if(k==='dep'){t.dep=e.target.value;saveCat();refreshSelects();renderCat();return}
   if(k==='nome'){up(e.target);t.nome=e.target.value}
   else if(k==='conteudo'){up(e.target);t.conteudo=e.target.value.slice(0,600)}
+  else if(k==='validade'){const n=Math.round(Number(String(e.target.value).replace(/\D/g,'')));t.validade=n>0?n:0}
+  else if(k==='tabColab'||k==='tabTerc'){up(e.target);t[k]=e.target.value.trim().slice(0,60)}
+  else if(k==='nomeExcel'){up(e.target);t.nomeExcel=e.target.value.trim().slice(0,120)}
   else{const n=parseNum(e.target.value);if(n!=null)t.carga=n}
   saveCat();refreshSelects();
 });
@@ -564,7 +592,7 @@ $('imp').addEventListener('change',async e=>{
   try{
     const a=JSON.parse(await f.text());
     if(!Array.isArray(a))throw 0;
-    const cl=a.map((x,i)=>({id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi',conteudo:String(x.conteudo||'').trim().slice(0,600)})).filter(x=>x.nome&&x.carga!=null);
+    const cl=a.map((x,i)=>({id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi',conteudo:String(x.conteudo||'').trim().slice(0,600),...xl(x)})).filter(x=>x.nome&&x.carga!=null);
     if(!cl.length)throw 0;
     if(!confirm('Substituir os '+catalog.length+' treinamentos atuais por '+cl.length+' do arquivo?'))return;
     catalog=cl;uid=cl.length+1;saveCat();lists.forEach(l=>{l.tid=null;l.nome='';l.carga=null});renderCat();renderLists();toast('Cadastro importado.');
@@ -1027,7 +1055,7 @@ let modo='digital';
 function showTab(t){
   aba=t;const dg=(t==='digital'||t==='hist'||t==='fis');
   $('v-gerar').style.display=t==='gerar'?'':'none';$('bar').style.display=t==='gerar'?'':'none';
-  $('v-cad').style.display=t==='cad'?'':'none';
+  $('v-cad').style.display=t==='cad'?'':'none';$('v-atu').style.display=t==='atu'?'':'none';$('tabA').classList.toggle('on',t==='atu');if(t!=='atu')atuSair();else atuAbrir();
   $('v-digital').style.display=dg?'':'none';
   $('tabG').classList.toggle('on',t==='gerar');$('tabC').classList.toggle('on',t==='cad');$('tabD').classList.toggle('on',t==='digital');$('tabH').classList.toggle('on',t==='hist');$('tabF').classList.toggle('on',t==='fis');
   clearInterval(tSess);
@@ -1641,6 +1669,84 @@ function mostrarQRFoto(id){
 }
 
 load();updateSync();syncRemote();syncInstr();syncDeps();
+
+/* ---------- Atualização dos Excel (PIN mestre) ---------- */
+var pinAtu='',atuListas=[],atuSel=null;
+const nn=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+function atuAbrir(){if(!pinAtu){$('atuLock').style.display='';$('atuPan').style.display='none';$('atuRec').style.display=$('atuBlq').style.display='none';setTimeout(()=>{try{$('atuPinIn').focus()}catch(e){}},50)}}
+function atuSair(msg){pinAtu='';atuListas=[];atuSel=null;if(!$('atuLock'))return;$('atuLock').style.display='';$('atuPan').style.display='none';$('atuRec').style.display=$('atuBlq').style.display='none';$('atuPinIn').value='';$('atuForm').innerHTML='';if(msg===true)toast('Área bloqueada.')}
+async function atuApi(corpo){
+  let r,j={};
+  try{r=await fetch('api/atualizar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pinAtu,...corpo})});j=await r.json().catch(()=>({}))}
+  catch(e){throw new Error('Sem conexão com o servidor.')}
+  if(r.status===401){atuSair();$('atuLockMsg').textContent='PIN incorreto.'}
+  if(r.status===404&&!j.erro)throw new Error('O servidor de atualização não está disponível aqui.');
+  if(!r.ok){const er=new Error(j.erro||'Falha ao falar com o servidor.');er.status=r.status;er.dados=j;throw er}
+  return j;
+}
+async function atuLiberar(){
+  const p=$('atuPinIn').value.trim();if(!p){$('atuLockMsg').textContent='Digite o PIN mestre.';return}
+  pinAtu=p;$('atuLockMsg').textContent='Verificando...';
+  try{await atuCarregar(true);$('atuLock').style.display='none';$('atuPan').style.display='';$('atuRec').style.display=$('atuBlq').style.display='';$('atuLockMsg').textContent=''}
+  catch(e){pinAtu='';$('atuLockMsg').textContent=e.message}
+}
+async function atuCarregar(primeira){
+  const j=await atuApi({acao:'listar'});atuListas=j.listas||[];
+  $('atuEmail').innerHTML=j.email&&j.email.ok?'E-mail de envio configurado.':'<b>Envio por e-mail ainda não configurado no servidor</b> (faltam: '+esc((j.email&&j.email.faltando||[]).join(', '))+'). Enquanto isso, use <b>Ver lote</b> e envie o arquivo gerado por e-mail manualmente.';
+  atuRender();if(!primeira)toast('Lista atualizada.');
+}
+function atuRender(){
+  $('atuBody').innerHTML=atuListas.length?atuListas.map((l,i)=>`<tr><td>${esc(fmtDate(l.meta.data||''))}</td><td>${esc(l.meta.treinamento||'')}</td><td>${esc(l.depNome)}</td><td>${l.tipo==='digital'?'Digital':'Física'}</td><td>${l.presentes.length}</td><td>${l.enviado?`<span class="ok">Enviada em ${esc(new Date(l.enviado.em).toLocaleDateString('pt-BR'))} (${esc(l.enviado.tabela)})</span>`:'<span class="pend">Pendente</span>'}</td><td><button class="small ${l.enviado?'':'primary'}" onclick="atuRevisar(${i})">${l.enviado?'Ver':'Revisar e enviar'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">Nenhuma lista concluída ainda.</td></tr>';
+}
+function atuMemo(l,dest){try{return JSON.parse(localStorage.getItem('atu-extra')||'{}')[nn(l.meta.treinamento)+'|'+dest]||{}}catch(e){return{}}}
+function atuMemoSalvar(l,dest,o){try{const m=JSON.parse(localStorage.getItem('atu-extra')||'{}');m[nn(l.meta.treinamento)+'|'+dest]=o;localStorage.setItem('atu-extra',JSON.stringify(m))}catch(e){}}
+function atuRevisar(i){
+  atuSel=i;const l=atuListas[i],cat=catalog.find(t=>nn(t.nome)===nn(l.meta.treinamento))||{};
+  const dest=cat.tabTerc&&!cat.tabColab?'terceiro':'colaborador';atuMontaForm(dest,cat);
+}
+function atuCampos(dest,mem){
+  const c=dest==='terceiro'?[['TIPO','Tipo'],['CATEGORIA','Categoria'],['SUBCATEGORIA','Subcategoria'],['MULTIPLICADOR','Multiplicador'],['FORNECEDOR','Fornecedor']]:[['ORIGEM','Origem (INTERNO/EXTERNO)'],['FORNECEDOR','Fornecedor']];
+  const pad={ORIGEM:'INTERNO',FORNECEDOR:'PIU JDE'};
+  return c.map(([k,r])=>`<label>${r}<input type="text" data-x="${k}" maxlength="60" value="${esc(mem[k]!=null?mem[k]:(pad[k]||''))}"></label>`).join('');
+}
+function atuMontaForm(dest,cat){
+  const l=atuListas[atuSel],mem=atuMemo(l,dest),ja=!!l.enviado;
+  const tab=dest==='terceiro'?cat.tabTerc:cat.tabColab;
+  $('atuForm').innerHTML=`<div class="atuf"><b>${esc(l.meta.treinamento||'')}</b> · ${esc(fmtDate(l.meta.data||''))} · ${esc(l.depNome)}
+    ${ja?`<p class="hint">Já enviada em ${esc(new Date(l.enviado.em).toLocaleString('pt-BR'))} para a aba ${esc(l.enviado.tabela)} (${l.enviado.qtd} pessoa(s)).</p>`:''}
+    <div class="g" style="margin-top:8px">
+      <label>Destino<select id="atuDest" onchange="atuMontaForm(this.value,atuCatSel())"><option value="colaborador"${dest==='colaborador'?' selected':''}>Colaboradores</option><option value="terceiro"${dest==='terceiro'?' selected':''}>Terceiros fixos</option></select></label>
+      <label>Aba (tabela) no Excel<input type="text" id="atuTab" maxlength="60" value="${esc(tab||'')}" placeholder="ex.: LOTOTO"></label>
+      <label>Nome do treinamento no Excel<input type="text" id="atuNome" maxlength="120" value="${esc(cat.nomeExcel||l.meta.treinamento||'')}"></label>
+      <label>Validade (dias)<input type="text" id="atuVal" inputmode="numeric" maxlength="4" value="${cat.validade||''}" placeholder="365"></label>
+      <label>Carga horária (h)<input type="text" id="atuCarga" value="${esc(String(l.meta.carga||cat.carga||'').replace('.',','))}"></label>
+      <label>Instrutor<input type="text" id="atuInstr" maxlength="80" value="${esc(l.meta.instrutor||'')}"></label>
+      ${atuCampos(dest,mem)}
+    </div>
+    <div class="pp"><label style="font-weight:600"><input type="checkbox" id="atuTodos" checked onchange="document.querySelectorAll('#atuForm .pp input[data-n]').forEach(x=>x.checked=this.checked)"> Presentes (${l.presentes.length}) — desmarque quem não deve ser lançado (ex.: terceiro temporário)</label>${l.presentes.map(n=>`<label><input type="checkbox" data-n="${esc(n)}" checked> ${esc(n)}</label>`).join('')}</div>
+    <div class="add" style="margin-top:6px"><button onclick="atuEnviar(true)">Ver lote (teste)</button><button class="primary" onclick="atuEnviar(false)">Enviar para o Excel</button>${ja?'<label style="margin-left:8px"><input type="checkbox" id="atuRe"> enviar de novo</label>':''}<button class="small" onclick="$('atuForm').innerHTML=''">Fechar</button></div>
+    <div id="atuOut"></div></div>`;
+}
+function atuCatSel(){const l=atuListas[atuSel];return catalog.find(t=>nn(t.nome)===nn(l.meta.treinamento))||{}}
+async function atuEnviar(simular){
+  const l=atuListas[atuSel],dest=$('atuDest').value,extra={};
+  document.querySelectorAll('#atuForm [data-x]').forEach(x=>extra[x.dataset.x]=x.value.trim());
+  const excluir=[...document.querySelectorAll('#atuForm .pp input[data-n]')].filter(x=>!x.checked).map(x=>x.dataset.n);
+  if(excluir.length>=l.presentes.length){toast('Marque ao menos uma pessoa.',1);return}
+  if(!simular&&!confirm('Enviar '+(l.presentes.length-excluir.length)+' pessoa(s) de "'+l.meta.treinamento+'" para o Excel de '+(dest==='terceiro'?'terceiros fixos':'colaboradores')+'?'))return;
+  const corpo={acao:'enviar',id:l.id,destino:dest,tabela:$('atuTab').value.trim(),nomeExcel:$('atuNome').value.trim(),validade:$('atuVal').value.trim(),carga:$('atuCarga').value.trim(),instrutor:$('atuInstr').value.trim(),extra,excluir,simular,reenviar:!!($('atuRe')&&$('atuRe').checked)};
+  try{
+    const j=await atuApi(corpo);
+    if(simular){
+      const txt=JSON.stringify(j.lote,null,1);
+      $('atuOut').innerHTML=`<p class="hint">Lote gerado (nada foi enviado). Para testar o fluxo à mão, baixe o arquivo e envie por e-mail com o assunto <b>[LISTA-PRESENCA] código ${esc(j.lote.loteId)}</b>.</p><pre>${esc(txt)}</pre><button class="small" onclick="atuBaixar()">Baixar lote (.json)</button>`;
+      window._lote=txt;window._loteId=j.lote.loteId;return;
+    }
+    atuMemoSalvar(l,dest,extra);toast('Enviado! O Power Automate atualiza o Excel em instantes.');
+    await atuCarregar(true);$('atuForm').innerHTML='';
+  }catch(e){toast(e.message,1);$('atuOut').innerHTML='<p class="hint" style="color:#a33">'+esc(e.message)+'</p>'}
+}
+function atuBaixar(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window._lote],{type:'application/json'}));a.download='lote_'+window._loteId+'.json';document.body.appendChild(a);a.click();a.remove()}
 </script>
 </body>
 </html>
