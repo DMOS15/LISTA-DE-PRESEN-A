@@ -188,6 +188,10 @@ table.pg tr.inv td{background:#f8e4dc}
 table.pg tr.inv td input[data-c=nome]{color:var(--err);font-weight:700}
 table.pg tr.off td:not(.ck):not(.a){opacity:.45}
 table.pg button.icon{padding:2px 7px;font-size:13px}
+table.pg tr.nf td input[data-c=nome]{background:#fff3d6}
+.she{border:1px solid var(--line);background:var(--crema);padding:10px 12px;margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.she select{width:auto;min-width:150px}
+.she .hint{margin:0;flex-basis:100%}
 .pgt{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .list input:not([type=checkbox]):not([type=time]),.list textarea,.list select,#turma,#local,#catBody input,#catBody textarea,#instBody input,#newName,#newInst{text-transform:uppercase}
 .list select{text-transform:none}
@@ -793,6 +797,61 @@ $('imp').addEventListener('change',async e=>{
 const KI='lista-presenca-instrutores-v1',KID='lista-presenca-instrutores-sujo-v1';
 const normNome=x=>String(x==null?'':x).replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR');
 const nomeOk=x=>normNome(x).split(' ').filter(w=>w.length>=2).length>=2;
+
+/* ---------- cadastro SHECard: lê o dados.json já publicado (só leitura; nada é gravado no servidor) ---------- */
+const SHE_URL='https://dmos15.github.io/treinamentos-colaboradores/dados.json';
+let SHE=null;
+const sheN=x=>normNome(x).normalize('NFD').replace(/[̀-ͯ]/g,'');
+async function carregarShe(){
+  try{
+    const r=await fetch(SHE_URL+'?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
+    const a=await r.json();if(!Array.isArray(a)||!a.length)throw 0;
+    const pessoas=new Map(),areas=new Set();
+    a.forEach(x=>{
+      const nm=x.COLABORADOR_EXIBICAO;if(!nm)return;const k=sheN(nm);let p=pessoas.get(k);
+      if(!p){p={nome:normNome(nm),cargo:normNome(x.CARGO),area:normNome(x.AREA),trs:[]};pessoas.set(k,p);if(p.area)areas.add(p.area)}
+      p.trs.push({t:sheN(x.TREINAMENTO),st:String(x.STATUS||'').toUpperCase(),dias:parseInt(x.DIAS_PARA_VENCER,10)});
+    });
+    SHE={pessoas,areas:[...areas].sort(),atual:String(a[0].ULTIMA_ATUALIZACAO_FORMATADA||'')};
+    let dl=document.getElementById('shePessoas');
+    if(!dl){dl=document.createElement('datalist');dl.id='shePessoas';document.body.appendChild(dl)}
+    dl.innerHTML=[...pessoas.values()].map(p=>p.nome).sort((x,y)=>x.localeCompare(y,'pt-BR')).map(n=>`<option value="${esc(n)}">`).join('');
+    document.querySelectorAll('.list').forEach((d,i)=>{const l=lists[i];if(l&&l.pre)renderGrid(i)});
+    document.querySelectorAll('[data-f=sheinfo]').forEach(e=>e.innerHTML=sheInfo());
+  }catch(e){SHE=null}
+}
+function sheInfo(){return SHE?`Cadastro SHECard carregado: <b>${SHE.pessoas.size}</b> pessoas${SHE.atual?' · atualizado em '+esc(SHE.atual):''}.`:'Cadastro SHECard indisponível agora (sem internet ou ainda carregando).'}
+const naoAchado=p=>!!SHE&&p.on!==false&&nomeOk(p.nome)&&!SHE.pessoas.has(sheN(p.nome));
+function sheCasar(p){ // nome igual ao do cadastro (ignora acento e caixa): usa o nome oficial e completa o cargo
+  if(!SHE)return false;const h=SHE.pessoas.get(sheN(p.nome));if(!h)return false;
+  p.nome=h.nome;if(!String(p.cargo||'').trim())p.cargo=h.cargo;return true;
+}
+function sheTreino(nomeCat){
+  const n=sheN(nomeCat),al={PAE:'PLANO DE ATENDIMENTO'},w=al[n.split(' ')[0]]||n.split(' ')[0];
+  if(!w)return()=>false;const re=new RegExp('(^|[^A-Z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^A-Z0-9]|$)');
+  return t=>re.test(t);
+}
+function shePainel(i){
+  const d=document.querySelector(`.list[data-i="${i}"] [data-f=shebox]`);if(!d)return;
+  d.style.display=d.style.display==='none'?'flex':'none';
+}
+function sheAdicionar(i){
+  const l=lists[i],d=document.querySelector(`.list[data-i="${i}"]`);
+  if(!SHE){toast('O cadastro SHECard não carregou. Confira a internet e recarregue a página.',1);return}
+  if(!l.nome){toast('Escolha primeiro o treinamento da lista.',1);return}
+  const casa=sheTreino(l.nome),dias=parseInt(d.querySelector('[data-f=shedias]').value,10),area=d.querySelector('[data-f=shearea]').value;
+  const ja=new Set(l.pessoas.filter(temDados).map(p=>sheN(p.nome))),novos=[];
+  SHE.pessoas.forEach((h,k)=>{
+    if(ja.has(k)||(area&&h.area!==area))return;
+    const t=h.trs.find(x=>casa(x.t));if(!t)return;
+    if(t.st==='VENCIDO'||t.st==='PENDENTE'||(dias>0&&t.st==='NO PRAZO'&&t.dias>=0&&t.dias<=dias))novos.push(h);
+  });
+  if(!novos.length){toast('Ninguém pendente, vencido ou a vencer para "'+l.nome+'"'+(area?' nesta área':'')+'.');return}
+  novos.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  l.pessoas=l.pessoas.filter(temDados);
+  novos.forEach(h=>l.pessoas.push({nome:h.nome,re:'',cc:'',cargo:h.cargo,on:true}));
+  padRows(l.pessoas);renderGrid(i);toast(novos.length+' pessoa(s) adicionada(s) do SHECard. Desmarque quem não vai participar.');
+}
 function loadInstr(){
   try{iDirty=!!localStorage.getItem(KID)}catch(e){}
   try{const a=JSON.parse(localStorage.getItem(KI)||'null');if(Array.isArray(a)){instrs=a.filter(x=>x&&x.nome).map(x=>({...x,dep:x.dep||'xi'}));iuid=Math.max(1,...instrs.map(x=>x.id+1))}}catch(e){}
@@ -908,8 +967,8 @@ function pessoasDe(L){return(L.pessoas||[]).filter(p=>p.on!==false).map(p=>({nom
 const pessoasUsadas=L=>L.pre?pessoasDe(L):[];
 const faltaNome=l=>!!l.pre&&!pessoasDe(l).some(p=>nomeOk(p.nome));
 function rowHtml(p,r){
-  return `<tr data-r="${r}" class="${rowBad(p)?'inv':''}${p.on===false?' off':''}"><td class="ck"><input type="checkbox" data-c="on" aria-label="Incluir na lista"${p.on===false?'':' checked'}></td><td class="n">${r+1}</td>
-    <td><input data-c="nome" value="${esc(p.nome||'')}" placeholder="Nome e sobrenome" autocomplete="off" maxlength="80"></td>
+  return `<tr data-r="${r}" class="${rowBad(p)?'inv':''}${p.on===false?' off':''}${naoAchado(p)?' nf':''}"><td class="ck"><input type="checkbox" data-c="on" aria-label="Incluir na lista"${p.on===false?'':' checked'}></td><td class="n">${r+1}</td>
+    <td><input data-c="nome" list="shePessoas" value="${esc(p.nome||'')}" placeholder="Nome e sobrenome" autocomplete="off" maxlength="80"${naoAchado(p)?' title="Nome não encontrado no cadastro SHECard: confira a grafia, senão o Excel não será atualizado"':''}></td>
     <td><input data-c="re" value="${esc(p.re||'')}" autocomplete="off" maxlength="20"></td>
     <td><input data-c="cc" value="${esc(p.cc||'')}" autocomplete="off" maxlength="20"></td>
     <td><input data-c="cargo" value="${esc(p.cargo||'')}" autocomplete="off" maxlength="60"></td>
@@ -959,7 +1018,8 @@ function renderLists(){
       <div class="full"><label>Conteúdo adicional</label><textarea data-f="extra" rows="1" placeholder="Opcional">${esc(l.extra)}</textarea></div>
       <div class="full nomes" data-f="nomesbox" style="${l.pre?'':'display:none'}"><label>Participantes <span class="cnt" data-f="cnt"></span></label>
         ${gridHtml(l)}
-        <div class="pgt"><button class="small" data-act="add">+ Linha</button><button class="small" data-act="add5">+ 5 linhas</button>${i>0?'<button class="small" data-act="cp1">Copiar participantes da lista 1</button>':''}<button class="small danger" data-act="clr">Limpar participantes</button><span class="hint" style="margin:0">Marque a caixa para incluir na lista · tudo sai em MAIÚSCULAS · pode colar direto do Excel (Nome, RE, C.Custo, Cargo)</span></div>
+        <div class="pgt"><button class="small" data-act="add">+ Linha</button><button class="small" data-act="add5">+ 5 linhas</button>${i>0?'<button class="small" data-act="cp1">Copiar participantes da lista 1</button>':''}<button class="small" data-act="she">Adicionar do SHECard</button><button class="small danger" data-act="clr">Limpar participantes</button><span class="hint" style="margin:0">Marque a caixa para incluir na lista · tudo sai em MAIÚSCULAS · pode colar direto do Excel (Nome, RE, C.Custo, Cargo)</span></div>
+        <div class="she" data-f="shebox" style="display:none"><span><b>Quem entra:</b> pendentes e vencidos deste treinamento, mais quem vence em</span><select data-f="shedias"><option value="0">— só pendentes e vencidos —</option><option value="7" selected>até 7 dias</option><option value="15">até 15 dias</option><option value="30">até 30 dias</option></select><select data-f="shearea"><option value="">Todas as áreas</option>${SHE?SHE.areas.map(a=>`<option>${esc(a)}</option>`).join(''):''}</select><button class="small primary" data-act="she-add">Adicionar à lista</button><span class="hint" data-f="sheinfo">${sheInfo()}</span></div>
         <div class="dig"><button class="small primary" data-f="btnDig" onclick="openDigital(${i})">${l.sid?'Atualizar lista digital':'Abrir para assinatura digital'}</button>${l.sid?`<button class="small" onclick="showTab('digital')">Ver em Presença digital</button><span class="st">✔ lista digital aberta</span>`:''}</div>
       </div>
     </div></div>`).join('');
@@ -1006,9 +1066,9 @@ $('lists').addEventListener('change',e=>{
   if(e.target.dataset.c){
     const tr=e.target.closest('tr[data-r]'),p=l.pessoas[+tr.dataset.r],c=e.target.dataset.c;
     if(c==='on')p.on=e.target.checked;
-    else if(c==='nome'){p.nome=normNome(e.target.value);e.target.value=p.nome}
+    else if(c==='nome'){p.nome=normNome(e.target.value);sheCasar(p);e.target.value=p.nome;const cg=tr.querySelector('[data-c=cargo]');if(cg)cg.value=p.cargo||''}
     else{p[c]=normNome(e.target.value);e.target.value=p[c]}
-    tr.classList.toggle('inv',rowBad(p));tr.classList.toggle('off',p.on===false);
+    tr.classList.toggle('inv',rowBad(p));tr.classList.toggle('nf',naoAchado(p));tr.classList.toggle('off',p.on===false);
     const a=d.querySelector('[data-f=all]');if(a)a.checked=l.pessoas.every(q=>q.on!==false);
     updCnt(i);save();return;
   }
@@ -1024,6 +1084,8 @@ $('lists').addEventListener('click',e=>{
   else if(a==='add'){l.pessoas.push(emptyRow());renderGrid(i,true)}
   else if(a==='add5'){for(let k=0;k<5;k++)l.pessoas.push(emptyRow());renderGrid(i,true)}
   else if(a==='cp1'){copyPart(i)}
+  else if(a==='she'){shePainel(i)}
+  else if(a==='she-add'){sheAdicionar(i)}
   else if(a==='clr'){if(pessoasDe(l).length&&!confirm('Limpar todos os participantes da lista '+(i+1)+'?'))return;l.pessoas=padRows([]);renderGrid(i)}
 });
 $('lists').addEventListener('paste',e=>{ // colar do Excel: espalha por linhas e colunas
@@ -1899,7 +1961,7 @@ function mostrarQRFoto(id){
   $('qrT').textContent='Foto da lista: '+(h?h.firstChild.textContent.trim():'');$('qrL').textContent='Leia com o celular, tire a foto da lista assinada e envie.';$('qrbox').style.display='flex';
 }
 
-load();setPH('gerar');updateSync();syncRemote();syncInstr();syncDeps();cadRender();setTimeout(contar,1500);
+load();setPH('gerar');updateSync();syncRemote();syncInstr();syncDeps();cadRender();carregarShe();setTimeout(contar,1500);
 
 /* ---------- Atualização dos Excel (PIN mestre) ---------- */
 var pinAtu='',atuListas=[],atuSel=null;
