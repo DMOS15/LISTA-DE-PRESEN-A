@@ -800,27 +800,35 @@ const nomeOk=x=>normNome(x).split(' ').filter(w=>w.length>=2).length>=2;
 
 /* ---------- cadastro SHECard: lê o dados.json já publicado (só leitura; nada é gravado no servidor) ---------- */
 const SHE_URL='https://dmos15.github.io/treinamentos-colaboradores/dados.json';
+const SHE_URL_T='https://dmos15.github.io/treinamentos-colaboradores/dados_terceiros.json';
 let SHE=null;
 const sheN=x=>normNome(x).normalize('NFD').replace(/[̀-ͯ]/g,'');
+const sheSt=x=>{const u=String(x||'').toUpperCase();return u.includes('PENDENTE')?'PENDENTE':u.includes('VENCID')?'VENCIDO':(u.includes('PRAZO')||u.includes('VÁLIDO')||u.includes('VALIDO'))?'NO PRAZO':'OUTRO'};
+async function sheBaixa(u){try{const r=await fetch(u+'?'+Date.now(),{cache:'no-store'});if(!r.ok)return[];const a=await r.json();return Array.isArray(a)?a:[]}catch(e){return[]}}
 async function carregarShe(){
   try{
-    const r=await fetch(SHE_URL+'?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
-    const a=await r.json();if(!Array.isArray(a)||!a.length)throw 0;
-    const pessoas=new Map(),areas=new Set();
-    a.forEach(x=>{
+    const [col,ter]=await Promise.all([sheBaixa(SHE_URL),sheBaixa(SHE_URL_T)]);
+    if(!col.length&&!ter.length)throw 0;
+    const pessoas=new Map(),areas=new Set();let nT=0,atual='';
+    const add=(a,terc)=>a.forEach(x=>{
       const nm=x.COLABORADOR_EXIBICAO;if(!nm)return;const k=sheN(nm);let p=pessoas.get(k);
-      if(!p){p={nome:normNome(nm),cargo:normNome(x.CARGO),area:normNome(x.AREA),trs:[]};pessoas.set(k,p);if(p.area)areas.add(p.area)}
-      p.trs.push({t:sheN(x.TREINAMENTO),st:String(x.STATUS||'').toUpperCase(),dias:parseInt(x.DIAS_PARA_VENCER,10)});
+      const ar=normNome(terc?x.EMPRESA:x.AREA);
+      if(!p){p={nome:normNome(nm),cargo:normNome(x.CARGO),area:ar,terc:!!terc,trs:[]};pessoas.set(k,p);if(terc)nT++;if(ar)areas.add(ar)}
+      if(!atual&&x.ULTIMA_ATUALIZACAO_FORMATADA)atual=String(x.ULTIMA_ATUALIZACAO_FORMATADA);
+      if(!x.TREINAMENTO)return;
+      p.trs.push({t:sheN(x.TREINAMENTO),st:sheSt(terc?x.TREINAMENTO_STATUS:x.STATUS),dias:parseInt(terc?x.TREINAMENTO_DIAS_PARA_VENCER:x.DIAS_PARA_VENCER,10)});
     });
-    SHE={pessoas,areas:[...areas].sort(),atual:String(a[0].ULTIMA_ATUALIZACAO_FORMATADA||'')};
+    add(col,false);add(ter,true);
+    SHE={pessoas,areas:[...areas].sort(),atual,nT,falhou:(!col.length||!ter.length)};
     let dl=document.getElementById('shePessoas');
     if(!dl){dl=document.createElement('datalist');dl.id='shePessoas';document.body.appendChild(dl)}
     dl.innerHTML=[...pessoas.values()].map(p=>p.nome).sort((x,y)=>x.localeCompare(y,'pt-BR')).map(n=>`<option value="${esc(n)}">`).join('');
     document.querySelectorAll('.list').forEach((d,i)=>{const l=lists[i];if(l&&l.pre)renderGrid(i)});
     document.querySelectorAll('[data-f=sheinfo]').forEach(e=>e.innerHTML=sheInfo());
+    document.querySelectorAll('[data-f=shearea]').forEach(e=>{const v=e.value;e.innerHTML='<option value="">Todas as áreas e empresas</option>'+SHE.areas.map(a=>`<option>${esc(a)}</option>`).join('');e.value=v});
   }catch(e){SHE=null}
 }
-function sheInfo(){return SHE?`Cadastro SHECard carregado: <b>${SHE.pessoas.size}</b> pessoas${SHE.atual?' · atualizado em '+esc(SHE.atual):''}.`:'Cadastro SHECard indisponível agora (sem internet ou ainda carregando).'}
+function sheInfo(){return SHE?`Cadastro SHECard carregado: <b>${SHE.pessoas.size-SHE.nT}</b> colaboradores e <b>${SHE.nT}</b> terceiros${SHE.atual?' · atualizado em '+esc(SHE.atual):''}${SHE.falhou?' · <b>atenção:</b> uma das bases não carregou':''}.`:'Cadastro SHECard indisponível agora (sem internet ou ainda carregando).'}
 const naoAchado=p=>!!SHE&&p.on!==false&&nomeOk(p.nome)&&!SHE.pessoas.has(sheN(p.nome));
 function sheCasar(p){ // nome igual ao do cadastro (ignora acento e caixa): usa o nome oficial e completa o cargo
   if(!SHE)return false;const h=SHE.pessoas.get(sheN(p.nome));if(!h)return false;
@@ -1019,7 +1027,7 @@ function renderLists(){
       <div class="full nomes" data-f="nomesbox" style="${l.pre?'':'display:none'}"><label>Participantes <span class="cnt" data-f="cnt"></span></label>
         ${gridHtml(l)}
         <div class="pgt"><button class="small" data-act="add">+ Linha</button><button class="small" data-act="add5">+ 5 linhas</button>${i>0?'<button class="small" data-act="cp1">Copiar participantes da lista 1</button>':''}<button class="small" data-act="she">Adicionar do SHECard</button><button class="small danger" data-act="clr">Limpar participantes</button><span class="hint" style="margin:0">Marque a caixa para incluir na lista · tudo sai em MAIÚSCULAS · pode colar direto do Excel (Nome, RE, C.Custo, Cargo)</span></div>
-        <div class="she" data-f="shebox" style="display:none"><span><b>Quem entra:</b> pendentes e vencidos deste treinamento, mais quem vence em</span><select data-f="shedias"><option value="0">— só pendentes e vencidos —</option><option value="7" selected>até 7 dias</option><option value="15">até 15 dias</option><option value="30">até 30 dias</option></select><select data-f="shearea"><option value="">Todas as áreas</option>${SHE?SHE.areas.map(a=>`<option>${esc(a)}</option>`).join(''):''}</select><button class="small primary" data-act="she-add">Adicionar à lista</button><span class="hint" data-f="sheinfo">${sheInfo()}</span></div>
+        <div class="she" data-f="shebox" style="display:none"><span><b>Quem entra:</b> pendentes e vencidos deste treinamento, mais quem vence em</span><select data-f="shedias"><option value="0">— só pendentes e vencidos —</option><option value="7" selected>até 7 dias</option><option value="15">até 15 dias</option><option value="30">até 30 dias</option></select><select data-f="shearea"><option value="">Todas as áreas e empresas</option>${SHE?SHE.areas.map(a=>`<option>${esc(a)}</option>`).join(''):''}</select><button class="small primary" data-act="she-add">Adicionar à lista</button><span class="hint" data-f="sheinfo">${sheInfo()}</span></div>
         <div class="dig"><button class="small primary" data-f="btnDig" onclick="openDigital(${i})">${l.sid?'Atualizar lista digital':'Abrir para assinatura digital'}</button>${l.sid?`<button class="small" onclick="showTab('digital')">Ver em Presença digital</button><span class="st">✔ lista digital aberta</span>`:''}</div>
       </div>
     </div></div>`).join('');
