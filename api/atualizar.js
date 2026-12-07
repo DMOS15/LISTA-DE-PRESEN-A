@@ -72,7 +72,7 @@ module.exports = async (req, res) => {
       if (!tabela) return L.enviar(res, 400, { erro: 'Informe a aba (tabela) de destino no Excel.' });
       const validade = Math.round(Number(b.validade));
       if (!(validade > 0 && validade <= 3650)) return L.enviar(res, 400, { erro: 'Informe a validade do treinamento em dias.' });
-      const carga = Number(String(b.carga == null ? '' : b.carga).replace(',', '.'));
+      const carga = parseFloat((String(b.carga == null ? '' : b.carga).replace(',', '.').match(/\d+(\.\d+)?/) || [])[0]);
 
       let m = L.parse(await L.redis(['GET', `hist:${id}`])), tipo = 'fisica';
       if (m && m.status !== 'concluida') return L.enviar(res, 400, { erro: 'A lista ainda não foi concluída.' });
