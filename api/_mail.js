@@ -22,7 +22,7 @@ const cab = s => /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + b64(s) + '?=';
 function montarMensagem({ de, para, assunto, texto, anexoNome, anexoConteudo }) {
   const lim = 'lim_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
   const partes = [
-    'From: ' + de, 'To: ' + para, 'Subject: ' + cab(assunto), 'MIME-Version: 1.0', 'Message-ID: <' + lim + '@lista-de-presen-a-vert.vercel.app>', 'Date: ' + new Date().toUTCString(),
+    'From: EQUIPE SHE <' + de + '>', 'To: ' + para, 'Subject: ' + cab(assunto), 'MIME-Version: 1.0', 'Message-ID: <' + lim + '@lista-de-presen-a-vert.vercel.app>', 'Date: ' + new Date().toUTCString(),
     'Content-Type: multipart/mixed; boundary="' + lim + '"', '',
     '--' + lim, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', quebra(b64(texto)), '',
     '--' + lim, 'Content-Type: text/plain; charset=UTF-8; name="' + anexoNome + '"', 'Content-Transfer-Encoding: base64',
