@@ -70,7 +70,8 @@ async function autenticar(req, res, pin, depId) {
   const deps = await getDeps();
   const d = deps.find(x => x.id === depId) || null;
   if (!mestre && !deps.some(x => x.hash)) { enviar(res, 503, { erro: 'PIN da gestão ainda não foi configurado no servidor' }); return false; }
-  const chave = 'falhas:' + ip(req);
+  // contagem de erros por IP e por departamento: quem erra o PIN de um departamento não bloqueia os outros
+  const chave = 'falhas:' + ip(req) + ':' + (depId || 'm');
   const n = parseInt(await redis(['GET', chave]) || '0', 10);
   if (n >= 8) { enviar(res, 429, { erro: 'Muitas tentativas. Aguarde alguns minutos.' }); return false; }
   const p = String(pin || '');
@@ -80,6 +81,17 @@ async function autenticar(req, res, pin, depId) {
   await espera(600);
   enviar(res, 401, { erro: 'PIN incorreto' });
   return false;
+}
+
+// Acesso às abas abertas (Gerar, Presença digital/física, Cadastros): com PIN valida o PIN; sem PIN entra como
+// anônimo, só com um departamento existente (ou '*' = todos, quando a rota permite). Devolve {mestre, dep, anon} ou false.
+async function acesso(req, res, b, opc) {
+  const p = String((b && b.pin) || ''), d = String((b && b.dep) || '');
+  if (p) return autenticar(req, res, p, d === '*' ? '' : d);
+  if (opc && opc.todos && d === '*') return { mestre: false, dep: '*', anon: true };
+  if (opc && opc.semDep) return { mestre: false, dep: '', anon: true };
+  if (!(await getDeps()).some(x => x.id === d)) { enviar(res, 400, { erro: 'Departamento inválido' }); return false; }
+  return { mestre: false, dep: d, anon: true };
 }
 
 // Nome sempre em MAIÚSCULAS, com espaços normalizados; precisa ter nome e sobrenome.
@@ -98,8 +110,29 @@ function metaLimpa(m) {
   };
 }
 const MAX_PART = 200;
+
+// Cadastros compartilhados (treinamentos, instrutores): o PIN mestre grava tudo; o PIN de um departamento
+// só troca os itens do próprio departamento (os dos outros ficam como estão no servidor).
+// Cadastros abertos (sem PIN): para evitar que alguém apague o cadastro por engano ou de propósito,
+// quem está sem PIN não pode remover mais de 3 itens de uma vez nem esvaziar a lista.
+function protegerExclusao(atuais, novos, auth) {
+  if (auth.mestre || !auth.anon) return '';
+  const chave = x => String(x && x.nome || '').toUpperCase();
+  const ficam = new Set(novos.map(chave));
+  const sai = (atuais || []).filter(x => !ficam.has(chave(x))).length;
+  if (!novos.length || sai > 3) return 'Para excluir mais de 3 itens de uma vez, use o PIN mestre (Cadastros > Departamentos e PINs).';
+  return '';
+}
+function mesclarDep(atuais, novos, auth) {
+  if (auth.mestre) return novos;
+  const meus = novos.filter(x => x.dep === auth.dep);
+  const out = (atuais || []).filter(x => (x && x.dep || 'xi') !== auth.dep).concat(meus);
+  const vistos = new Set();
+  let maior = out.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0);
+  return out.map(x => { if (vistos.has(x.id)) x = { ...x, id: ++maior }; vistos.add(x.id); return x; });
+}
 const parse = v => { try { return JSON.parse(v); } catch (e) { return null; } };
 // HGETALL do Upstash volta [campo, valor, campo, valor...]
 function pares(arr) { const o = {}; for (let i = 0; i + 1 < (arr || []).length; i += 2) o[arr[i]] = arr[i + 1]; return o; }
 
-module.exports = { getDeps, saveDeps, depPublico, novoHash, slug, DEP_ID, autenticar, nomeNorm, nomeOk, redis, pipe, ID_OK, novoId, txt, corpo, enviar, pessoa, metaLimpa, MAX_PART, parse, pares };
+module.exports = { getDeps, saveDeps, depPublico, novoHash, slug, DEP_ID, autenticar, nomeNorm, nomeOk, redis, pipe, ID_OK, novoId, txt, corpo, enviar, pessoa, metaLimpa, MAX_PART, parse, pares, mesclarDep, ip, acesso, protegerExclusao };

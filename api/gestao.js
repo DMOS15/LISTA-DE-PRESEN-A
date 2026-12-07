@@ -1,5 +1,7 @@
-// Rotas da GESTÃO (exigem o PIN do departamento ou o PIN mestre): criar/listar/abrir/editar listas e ver assinaturas.
-// POST /api/gestao {pin, dep, acao, ...}  — cada departamento só enxerga e mexe nas próprias listas.
+// Listas de presença digital: criar/listar/abrir/editar listas e ver assinaturas.
+// POST /api/gestao {dep, acao, pin?, ...}. Listas ABERTAS: sem PIN (outras áreas passam treinamentos e precisam
+// acessar). Listas ENCERRADAS fazem parte do Histórico: só com o PIN do departamento ou o mestre.
+// 'listar' aceita dep='*' (todos os departamentos). 'verificar' exige PIN.
 const L = require('./_lib');
 
 function montarPartes(lista, existentes) {
@@ -22,19 +24,23 @@ module.exports = async (req, res) => {
   try {
     if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return L.enviar(res, 405, { erro: 'Método não permitido' }); }
     const b = L.corpo(req);
-    const auth = await L.autenticar(req, res, b.pin, String(b.dep || ''));
+    if (b.acao === 'verificar' && !b.pin) return L.enviar(res, 401, { erro: 'Digite o PIN.' });
+    const auth = await L.acesso(req, res, b, { todos: b.acao === 'listar' });
     if (!auth) return;
-    if (!auth.dep) return L.enviar(res, 400, { erro: 'Departamento inválido' });
+    if (!auth.dep && !(auth.mestre && b.acao === 'verificar')) return L.enviar(res, 400, { erro: 'Departamento inválido' });
     const dep = auth.dep;
+    const travada = m => m && m.encerrada && auth.anon;
     const id = String(b.id || '');
     const comId = () => { if (!L.ID_OK.test(id)) { L.enviar(res, 404, { erro: 'Lista não encontrada' }); return false; } return true; };
     // listas antigas (sem departamento) pertencem ao XI
     const depDe = m => (m && m.dep) || 'xi';
+    let m0 = null;
     if (['abrir', 'salvar', 'zerar', 'encerrar', 'excluir'].includes(b.acao)) {
       if (!comId()) return;
-      const m0 = L.parse(await L.redis(['GET', `sess:${id}`]));
+      m0 = L.parse(await L.redis(['GET', `sess:${id}`]));
       if (!m0) return L.enviar(res, 404, { erro: 'Lista não encontrada' });
       if (depDe(m0) !== dep) return L.enviar(res, 403, { erro: 'Esta lista pertence a outro departamento.' });
+      if (travada(m0)) return L.enviar(res, 401, { erro: 'Lista encerrada: ela está no Histórico, que exige o PIN do departamento.' });
     }
 
     switch (b.acao) {
@@ -54,7 +60,7 @@ module.exports = async (req, res) => {
         if (!todos.length) return L.enviar(res, 200, { ok: true, listas: [] });
         const metas = await L.pipe(todos.map(i => ['GET', `sess:${i}`]));
         const ids = [], ms = [];
-        todos.forEach((i, k) => { const m = L.parse(metas[k]); if (m && depDe(m) === dep && ids.length < 60) { ids.push(i); ms.push(m); } });
+        todos.forEach((i, k) => { const m = L.parse(metas[k]); if (m && (dep === '*' || depDe(m) === dep) && !(auth.anon && m.encerrada) && ids.length < 80) { ids.push(i); ms.push(m); } });
         if (!ids.length) return L.enviar(res, 200, { ok: true, listas: [] });
         const r = await L.pipe(ids.flatMap(i => [['HLEN', `sess:${i}:pt`], ['HLEN', `sess:${i}:sg`]]));
         return L.enviar(res, 200, { ok: true, listas: ids.map((i, k) => ({ id: i, meta: ms[k], total: r[k * 2], assinaram: r[k * 2 + 1] })) });
@@ -105,6 +111,7 @@ module.exports = async (req, res) => {
       }
 
       case 'excluir': {
+        if (m0.encerrada && !auth.mestre) return L.enviar(res, 403, { erro: 'Lista encerrada faz parte do histórico: só o PIN mestre pode excluir.' });
         await L.pipe([['DEL', `sess:${id}`, `sess:${id}:pt`, `sess:${id}:sg`, `sess:${id}:rs`], ['ZREM', 'sessoes', id]]);
         return L.enviar(res, 200, { ok: true });
       }

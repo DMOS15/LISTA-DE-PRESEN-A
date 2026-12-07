@@ -74,8 +74,10 @@ module.exports = async (req, res) => {
       if (b.acao === 'incluir') {
         const nome = L.nomeNorm(b.nome);
         if (!L.nomeOk(nome)) return L.enviar(res, 400, { erro: 'Digite nome e sobrenome' });
-        const [qtd] = await L.pipe([['HLEN', `sess:${id}:pt`]]);
-        if (qtd >= L.MAX_PART) return L.enviar(res, 400, { erro: 'Lista cheia' });
+        const pt = L.pares(await L.redis(['HGETALL', `sess:${id}:pt`]));
+        if (Object.keys(pt).length >= L.MAX_PART) return L.enviar(res, 400, { erro: 'Lista cheia' });
+        const sem = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (Object.values(pt).some(v => sem((L.parse(v) || {}).n) === sem(nome))) return L.enviar(res, 409, { erro: 'Esse nome já está na lista. Procure-o na lista e toque nele para assinar.' });
         const pid = 'x' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
         await L.pipe([
           ['HSET', `sess:${id}:pt`, pid, JSON.stringify({ n: nome, re: '', cc: '', cargo: '', o: Date.now(), x: 1 })],

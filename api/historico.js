@@ -1,6 +1,9 @@
-// Histórico de listas de presença (físicas e digitais encerradas). Exige o PIN do departamento ou o PIN mestre.
+// Histórico de listas de presença (físicas e digitais encerradas).
+// Listas físicas PENDENTES (aba Presença física) não pedem PIN: listar, abrir, foto, conferência, concluir, excluir.
+// Listas CONCLUÍDAS, digitais encerradas e 'registros' (aba Histórico) exigem o PIN do departamento ou o mestre.
+// 'registrar' (ao gerar o PDF) também é sem PIN. 'listar' aceita dep='*' (todos os departamentos).
 // POST /api/historico {pin, dep, acao, ...}
-//   registrar {id?, meta, participantes}  -> grava/atualiza uma lista FÍSICA como 'pendente' (devolve {id})
+//   registrar {dep, id?, meta, participantes} -> grava/atualiza uma lista FÍSICA como 'pendente' (devolve {id}); sem PIN
 //   listar                                -> listas físicas do departamento + listas digitais encerradas
 //   abrir {id}                            -> detalhes (participantes e foto, se houver)
 //   foto {id, img}                        -> anexa a foto da lista assinada (JPEG, até ~700 KB)
@@ -28,11 +31,42 @@ function partes(lista) {
   return saida;
 }
 
+
+// Registro da lista impressa: público (sem PIN). Limites: departamento existente, 120 registros por hora por IP,
+// e só atualiza uma lista que ainda está pendente no mesmo departamento.
+async function registrar(req, res, b) {
+  const dep = String(b.dep || ''), id = String(b.id || '');
+  const deps = await L.getDeps();
+  if (!deps.some(d => d.id === dep)) return L.enviar(res, 400, { erro: 'Departamento inválido' });
+  const chave = 'reg:' + L.ip(req);
+  const [n] = await L.pipe([['INCR', chave], ['EXPIRE', chave, 3600]]);
+  if (n > 120) return L.enviar(res, 429, { erro: 'Muitas listas geradas em pouco tempo. Tente de novo mais tarde.' });
+
+  const meta = L.metaLimpa(b.meta), ps = partes(b.participantes);
+  if (!ps.length) return L.enviar(res, 400, { erro: 'Informe ao menos um participante com nome e sobrenome.' });
+  let hid = L.ID_OK.test(id) ? id : '', atual = null;
+  if (hid) {
+    atual = L.parse(await L.redis(['GET', `hist:${hid}`]));
+    if (atual && depDe(atual) !== dep) return L.enviar(res, 403, { erro: 'Esta lista pertence a outro departamento.' });
+    if (atual && atual.status === 'concluida') hid = ''; // lista já concluída não é alterada: vira um novo registro
+  }
+  const agora = Date.now();
+  if (hid && atual) {
+    await L.pipe([['SET', `hist:${hid}`, JSON.stringify({ ...atual, ...meta, qtd: ps.length, atualizada: agora })], ['DEL', `hist:${hid}:pt`], ['HSET', `hist:${hid}:pt`, ...ps.flat()]]);
+    return L.enviar(res, 200, { ok: true, id: hid, atualizada: true });
+  }
+  hid = L.novoId();
+  await L.pipe([['SET', `hist:${hid}`, JSON.stringify({ ...meta, tipo: 'fisica', status: 'pendente', dep, criada: agora, qtd: ps.length })], ['HSET', `hist:${hid}:pt`, ...ps.flat()], ['ZADD', 'historico', agora, hid]]);
+  return L.enviar(res, 200, { ok: true, id: hid });
+}
+
 module.exports = async (req, res) => {
   try {
     if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return L.enviar(res, 405, { erro: 'Método não permitido' }); }
     const b = L.corpo(req);
-    const auth = await L.autenticar(req, res, b.pin, String(b.dep || ''));
+    if (b.acao === 'registrar') return registrar(req, res, b);
+    if (b.acao === 'registros' && !b.pin) return L.enviar(res, 401, { erro: 'O Histórico exige o PIN do departamento.' });
+    const auth = await L.acesso(req, res, b, { todos: b.acao === 'listar' });
     if (!auth) return;
     if (!auth.dep) return L.enviar(res, 400, { erro: 'Departamento inválido' });
     const dep = auth.dep, id = String(b.id || '');
@@ -43,36 +77,18 @@ module.exports = async (req, res) => {
       m0 = L.parse(await L.redis(['GET', `hist:${id}`]));
       if (!m0) return L.enviar(res, 404, { erro: 'Lista não encontrada' });
       if (depDe(m0) !== dep) return L.enviar(res, 403, { erro: 'Esta lista pertence a outro departamento.' });
+      if (auth.anon && m0.status === 'concluida') return L.enviar(res, 401, { erro: 'Lista concluída: ela está no Histórico, que exige o PIN do departamento.' });
     }
 
     switch (b.acao) {
-      case 'registrar': {
-        const meta = L.metaLimpa(b.meta), ps = partes(b.participantes);
-        if (!ps.length) return L.enviar(res, 400, { erro: 'Informe ao menos um participante com nome e sobrenome.' });
-        let hid = L.ID_OK.test(id) ? id : '', atual = null;
-        if (hid) {
-          atual = L.parse(await L.redis(['GET', `hist:${hid}`]));
-          if (atual && depDe(atual) !== dep) return L.enviar(res, 403, { erro: 'Esta lista pertence a outro departamento.' });
-          if (atual && atual.status === 'concluida') hid = ''; // lista já concluída não é alterada: vira um novo registro
-        }
-        const agora = Date.now();
-        if (hid && atual) {
-          await L.pipe([['SET', `hist:${hid}`, JSON.stringify({ ...atual, ...meta, qtd: ps.length, atualizada: agora })], ['DEL', `hist:${hid}:pt`], ['HSET', `hist:${hid}:pt`, ...ps.flat()]]);
-          return L.enviar(res, 200, { ok: true, id: hid, atualizada: true });
-        }
-        hid = L.novoId();
-        await L.pipe([['SET', `hist:${hid}`, JSON.stringify({ ...meta, tipo: 'fisica', status: 'pendente', dep, criada: agora, qtd: ps.length })], ['HSET', `hist:${hid}:pt`, ...ps.flat()], ['ZADD', 'historico', agora, hid]]);
-        return L.enviar(res, 200, { ok: true, id: hid });
-      }
-
       case 'listar': {
         const out = [];
         const fis = (await L.redis(['ZREVRANGE', 'historico', 0, 499])) || [];
         if (fis.length) {
           const r = await L.pipe(fis.flatMap(i => [['GET', `hist:${i}`], ['EXISTS', `hist:${i}:ft`]]));
-          fis.forEach((i, k) => { const m = L.parse(r[k * 2]); if (m && depDe(m) === dep) out.push({ id: i, tipo: 'fisica', meta: m, total: m.qtd || 0, assinaram: null, foto: !!r[k * 2 + 1] }); });
+          fis.forEach((i, k) => { const m = L.parse(r[k * 2]); if (m && (dep === '*' || depDe(m) === dep) && !(auth.anon && m.status === 'concluida')) out.push({ id: i, tipo: 'fisica', meta: m, total: m.qtd || 0, assinaram: null, foto: !!r[k * 2 + 1] }); });
         }
-        const dig = (await L.redis(['ZREVRANGE', 'sessoes', 0, 299])) || [];
+        const dig = auth.anon ? [] : ((await L.redis(['ZREVRANGE', 'sessoes', 0, 299])) || []);
         if (dig.length) {
           const metas = await L.pipe(dig.map(i => ['GET', `sess:${i}`]));
           const ids = [], ms = [];
@@ -171,6 +187,7 @@ module.exports = async (req, res) => {
       }
 
       case 'excluir':
+        if (m0.status === 'concluida' && !auth.mestre) return L.enviar(res, 403, { erro: 'Lista concluída faz parte do histórico: só o PIN mestre pode excluir.' });
         await L.pipe([['DEL', `hist:${id}`, `hist:${id}:pt`, `hist:${id}:ft`], ['ZREM', 'historico', id]]);
         return L.enviar(res, 200, { ok: true });
 
