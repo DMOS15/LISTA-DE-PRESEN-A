@@ -4,162 +4,357 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gerador de Lista de Presença</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#3f3a31">
 <style>
-:root{--flat:#fcf9f4;--crema:#f7eedc;--latte:#d3ba91;--mocha:#8c7454;--doppio:#3f3a31;--brand:#5a3028;--ok:#2f6b3a;--err:#a04830}
+/* ===== Lista de Presença · visual JDE Peet's (Design System, jul/2024) =====
+   Cores primárias: flat-white, crema, latte, mocha, doppio. Uma única secundária: ambition (erros e exclusões).
+   Caixas retas (radius 0); só os controles têm cantos de 4px. */
+:root{
+  --flat:#fcf9f4;--crema:#f7eedc;--latte:#d3ba91;--mocha:#8c7454;--doppio:#3f3a31;--err:#a04830;--kdp:#573027;
+  --line:#e6d8bf;--ink2:#6a5d4a;--paper:#fffdf9;
+  --h:"Alternate Gothic Pro No.3","Tw Cen MT Condensed","Tw Cen MT Condensed Medium",Oswald,"Roboto Condensed","Arial Narrow",sans-serif;
+  --b:"Helvetica Neue",Arial,Helvetica,sans-serif;
+  --side:232px;--top:68px;--r:4px;
+  --sh1:0 1px 2px rgba(63,58,49,.06),0 2px 8px rgba(63,58,49,.05);
+  --sh2:0 10px 30px rgba(63,58,49,.18);
+}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;font:15px/1.5 Arial,Helvetica,sans-serif;background:var(--flat);color:var(--doppio)}
-h1,h2,h3,.num,.badge,.brandfont{font-family:"TW Cen MT Condensed","Tw Cen MT Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase;font-weight:700}
-header{position:sticky;top:0;z-index:20;background:var(--crema);border-bottom:3px solid var(--latte);padding:10px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-header img{height:44px;display:block}
-header .t{border-left:2px solid var(--latte);padding-left:20px;flex:1;min-width:200px}
-header h1{margin:0;font-size:26px;letter-spacing:.03em;line-height:1.1}
-header p{margin:0;font-size:12px}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 var(--b);background:var(--flat);color:var(--doppio);min-height:100vh}
+::selection{background:var(--latte);color:var(--doppio)}
+h1,h2,h3,.num,.badge,.brandfont{font-family:var(--h);text-transform:uppercase;font-weight:500;letter-spacing:.03em}
+a{color:var(--doppio)}
+
+/* ---------- topo ---------- */
+header.top{position:sticky;top:0;z-index:40;height:var(--top);background:var(--flat);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 22px}
+header.top img{height:40px;display:block}
+header.top .t{border-left:1px solid var(--latte);padding-left:18px;min-width:0}
+header.top h1{margin:0;font-size:24px;line-height:1.05}
+header.top p{margin:1px 0 0;font-size:12px;color:var(--ink2);letter-spacing:.02em}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.chip{display:inline-flex;align-items:center;gap:5px;background:var(--crema);border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-size:12px;font-weight:700;white-space:nowrap;transition:background .2s}
+.chip b{color:var(--doppio);font-variant-numeric:tabular-nums}
 .chip.warn{background:var(--doppio);color:var(--flat);border-color:var(--doppio)}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chip{background:var(--flat);border:1px solid var(--latte);border-radius:99px;padding:3px 12px;font-size:12px;font-weight:700}
-.chip b{color:var(--mocha)}
-main{max-width:1080px;margin:0 auto;padding:22px 16px 120px}
-section.card{background:var(--crema);border:1px solid var(--latte);border-radius:8px;padding:20px;margin-bottom:18px;box-shadow:0 1px 0 rgba(63,58,49,.06)}
-.sh{display:flex;align-items:center;gap:12px;margin-bottom:14px;border-bottom:2px solid var(--latte);padding-bottom:8px}
-.sh .num{background:var(--doppio);color:var(--flat);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:18px;flex:none}
-.sh h2{margin:0;font-size:22px;letter-spacing:.04em;flex:1}
+.chip.warn b{color:var(--flat)}
+.menuBtn{display:none}
+
+/* ---------- estrutura ---------- */
+.shell{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:calc(100vh - var(--top))}
+aside.side{position:sticky;top:var(--top);height:calc(100vh - var(--top));background:var(--doppio);color:var(--flat);display:flex;flex-direction:column;padding:18px 0 14px;overflow-y:auto}
+.side .grp{font:700 11px/1 var(--b);letter-spacing:.14em;text-transform:uppercase;color:var(--latte);padding:16px 22px 8px}
+.side .grp:first-child{padding-top:4px}
+nav.tabs{display:flex;flex-direction:column;gap:2px;padding:0 10px}
+nav.tabs button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:var(--r);cursor:pointer;color:var(--crema);font:600 14.5px/1.2 var(--b);transition:background .15s,color .15s;position:relative}
+nav.tabs button svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+nav.tabs button:hover{background:rgba(252,249,244,.08);color:var(--flat)}
+nav.tabs button:focus-visible{outline:2px solid var(--latte);outline-offset:-2px}
+nav.tabs button.on{background:var(--flat);color:var(--doppio)}
+nav.tabs button.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:4px;background:var(--latte)}
+nav.tabs button .dot{margin-left:auto;min-width:22px;padding:1px 7px;border-radius:99px;background:var(--latte);color:var(--doppio);font-size:12px;font-weight:700;text-align:center}
+nav.tabs button .dot:empty{display:none}
+.side .foot{margin-top:auto;padding:14px 22px 0;border-top:1px solid rgba(211,186,145,.25);font-size:12px;color:var(--latte);line-height:1.5}
+.side .foot a{color:var(--crema);text-decoration:none;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:13px;margin-bottom:8px}
+.side .foot a:hover{color:var(--flat);text-decoration:underline}
+.side .foot svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7}
+
+main{width:100%;max-width:1180px;margin:0 auto;padding:26px 28px 130px;min-width:0}
+.ph{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:0 0 20px;padding-bottom:16px;border-bottom:1px solid var(--line);animation:fade .3s ease}
+.ph .eb{display:block;font:700 11px/1 var(--b);letter-spacing:.16em;text-transform:uppercase;color:var(--mocha);margin-bottom:6px}
+.ph h1{margin:0;font-size:38px;line-height:1}
+.ph p{margin:6px 0 0;color:var(--ink2);max-width:720px;font-size:14px}
+.view{animation:fade .28s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- cartões ---------- */
+section.card,.card{background:var(--paper);border:1px solid var(--line);padding:22px 24px;margin-bottom:20px;box-shadow:var(--sh1)}
+.sh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-22px -24px 18px;padding:14px 24px;background:var(--crema);border-bottom:1px solid var(--line)}
+.sh .num{background:var(--doppio);color:var(--flat);min-width:30px;height:30px;padding:0 6px;display:grid;place-items:center;font-size:17px;flex:none}
+.sh h2{margin:0;font-size:22px;flex:1;min-width:180px}
 .sh .hint{margin:0}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
-label{display:block;margin-bottom:4px;font-weight:700;font-variant:small-caps;letter-spacing:.05em;font-size:14px}
-input,textarea,select{width:100%;padding:9px 10px;border:1px solid var(--mocha);border-radius:4px;font:inherit;background:var(--flat);color:var(--doppio)}
-input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--mocha);outline-offset:1px}
-textarea{resize:vertical;min-height:38px}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-button{font:inherit;font-weight:700;cursor:pointer;border-radius:4px;border:1px solid var(--doppio);background:var(--flat);color:var(--doppio);padding:9px 14px;transition:background .15s}
-button:hover{background:var(--latte)}
-button.primary{background:var(--doppio);color:var(--flat)}
-button.primary:hover{background:var(--mocha);border-color:var(--mocha)}
-button:disabled{opacity:.6;cursor:wait}
-button.small{padding:5px 10px;font-size:12px}
-button.icon{padding:5px 9px;line-height:1}
-button.danger:hover{background:var(--err);border-color:var(--err);color:var(--flat)}
-.hint{font-size:12px;margin-top:6px}
-/* catálogo */
-.tw{overflow-y:auto;overflow-x:hidden;height:300px;border:1px solid var(--latte);border-radius:6px;background:var(--flat);overscroll-behavior:contain}
-table{width:100%;border-collapse:collapse}
-th{white-space:nowrap;font-variant:small-caps;letter-spacing:.05em;text-align:left;font-size:14px;padding:8px 10px;background:var(--latte);position:sticky;top:0}
-td{padding:6px 10px;border-top:1px solid var(--crema)}
-td input{border-color:transparent;background:transparent;padding:6px 8px}
-td input:hover{border-color:var(--latte)}
-td input:focus{background:var(--flat);border-color:var(--mocha)}
-td.n{width:44px;text-align:center;font-weight:700;color:var(--mocha)}
-td.c{width:170px}td.a{width:70px;text-align:right}
-.add{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
-.add input.nm{flex:1;min-width:200px}.add input.ch{width:130px}
-.empty{padding:22px;text-align:center}
-/* listas */
-.list{border:1px solid var(--latte);border-left:6px solid var(--mocha);border-radius:6px;padding:14px;margin-bottom:12px;background:var(--flat);animation:in .25s ease}
-@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.list.err{border-left-color:var(--err);box-shadow:0 0 0 2px var(--err)}
-.list h3{margin:0 0 10px;font-size:18px;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:center;gap:10px}
-.badge{background:var(--doppio);color:var(--flat);border-radius:99px;padding:1px 12px;font-size:16px}
-.time{display:flex;align-items:center;gap:8px}
-.time .to{font-weight:700}
-.end{background:var(--crema);border:1px solid var(--latte);border-radius:4px;padding:9px 10px;min-width:70px;text-align:center;font-weight:700}
+.sh label{margin:0}
+.grid{display:grid;gap:14px 16px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
 .full{grid-column:1/-1}
-.tag{font-size:11px;font-weight:700;background:var(--latte);border-radius:99px;padding:1px 8px;margin-left:6px}
-.tools{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
-/* agenda */
-.agenda{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.ag{background:var(--doppio);color:var(--flat);border-radius:4px;padding:4px 10px;font-size:12px}
-.ag span{color:var(--latte);font-weight:700}
-#prev{width:100%;height:85vh;border:1px solid var(--mocha);border-radius:6px;display:none;margin-top:14px;background:var(--flat)}
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--crema);border-top:3px solid var(--latte);padding:10px 16px;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
-#toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,20px);background:var(--doppio);color:var(--flat);padding:10px 18px;border-radius:6px;opacity:0;pointer-events:none;transition:.25s;z-index:30;max-width:90vw;text-align:center}
-#toast.show{opacity:1;transform:translate(-50%,0)}
-#toast.err{background:var(--err)}
-@media(max-width:640px){header{padding:8px 12px}header h1{font-size:20px}.chips{display:none}}
-/* abas */
-.tabs{display:flex;gap:4px;max-width:1080px;margin:14px auto 0;padding:0 16px;border-bottom:3px solid var(--latte)}
-.tabs button{border:1px solid var(--latte);border-bottom:none;border-radius:8px 8px 0 0;background:var(--flat);padding:10px 20px;font-family:"TW Cen MT Condensed","Tw Cen MT Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase;font-size:18px;letter-spacing:.04em;margin-bottom:-3px}
-.tabs button.on{background:var(--doppio);color:var(--flat);border-color:var(--doppio)}
-.tabs button .dot{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--latte);color:var(--doppio);font-size:13px}
-/* nomes por lista */
+
+/* ---------- formulário ---------- */
+label{display:block;margin-bottom:5px;font-weight:700;font-variant:small-caps;letter-spacing:.05em;font-size:14px;color:var(--doppio)}
+input,textarea,select{width:100%;padding:9px 11px;border:1px solid #bfa98a;border-radius:var(--r);font:inherit;background:var(--flat);color:var(--doppio);transition:border-color .15s,box-shadow .15s,background .15s}
+input:hover,textarea:hover,select:hover{border-color:var(--mocha)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--doppio);box-shadow:0 0 0 3px rgba(63,58,49,.16);background:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid rgba(63,58,49,.35);outline-offset:2px}
+input:disabled,textarea:disabled,select:disabled{opacity:.7;cursor:not-allowed;background:var(--crema)}
+input::placeholder,textarea::placeholder{color:#9b8b73}
+textarea{resize:vertical;min-height:40px}
+select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%233f3a31' stroke-width='1.6' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;padding-right:32px}
+input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--doppio)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hint{font-size:12.5px;margin-top:8px;color:var(--ink2);line-height:1.5}
+.hint b{color:var(--doppio)}
+
+/* ---------- botões ---------- */
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:var(--r);border:1px solid var(--doppio);background:var(--flat);color:var(--doppio);padding:9px 16px;transition:background .15s,color .15s,border-color .15s,transform .08s,box-shadow .15s;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2}
+button:hover{background:var(--crema)}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--doppio);color:var(--flat)}
+button.primary:hover{background:#2c2822;border-color:#2c2822;box-shadow:0 3px 10px rgba(63,58,49,.25)}
+button:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+button.small{padding:6px 11px;font-size:12.5px}
+button.icon{padding:5px 9px;line-height:1;border-color:transparent;background:transparent}
+button.icon:hover{background:var(--crema);border-color:var(--line)}
+button.danger:hover,button.icon.danger:hover{background:var(--err);border-color:var(--err);color:var(--flat)}
+button.on{background:var(--doppio);color:var(--flat)}
+button.busy{position:relative;color:transparent!important}
+button.busy::after{content:"";position:absolute;width:14px;height:14px;border:2px solid currentColor;border-color:var(--flat) var(--flat) transparent transparent;border-radius:50%;animation:spin .7s linear infinite}
+button.busy:not(.primary)::after{border-color:var(--doppio) var(--doppio) transparent transparent}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lnk{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;border:1px solid var(--doppio);border-radius:var(--r);padding:8px 14px;background:var(--doppio);color:var(--flat)}
+.lnk:hover{background:#2c2822}
+
+/* ---------- tabelas de cadastro ---------- */
+.tw{overflow:auto;max-height:420px;border:1px solid var(--line);background:var(--flat);overscroll-behavior:contain}
+.tw.s{max-height:300px}
+table{width:100%;border-collapse:collapse}
+th{white-space:nowrap;font-variant:small-caps;letter-spacing:.05em;text-align:left;font-size:13.5px;padding:9px 10px;background:var(--crema);border-bottom:1px solid var(--latte);position:sticky;top:0;z-index:1}
+td{padding:6px 10px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:rgba(247,238,220,.55)}
+td input,td select{border-color:transparent;background:transparent;padding:6px 8px}
+td input:hover,td select:hover{border-color:var(--line)}
+td input:focus,td select:focus{background:#fff;border-color:var(--doppio)}
+td.n{width:44px;text-align:center;font-weight:700;color:var(--mocha);padding-top:12px}
+td.c{width:170px}td.a{width:56px;text-align:right}
+.add{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.add input.nm{flex:1;min-width:200px}.add input.ch{width:140px}
+.empty{padding:28px 16px;text-align:center;color:var(--ink2)}
+.filt{display:flex;align-items:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}.filt label{margin:0}.filt select{width:auto;min-width:170px}
+.xl{min-width:340px}#catBody input[data-k=nome]{min-width:190px}.xl label{display:inline-block;width:calc(50% - 6px);vertical-align:top;margin:0 6px 6px 0!important;font-size:11px;color:var(--mocha);margin:0 0 4px;font-variant:normal;text-transform:uppercase;letter-spacing:.06em}.xl input{margin-top:2px;font-size:12.5px;padding:5px 7px}
+#catBody textarea{width:100%;min-width:230px;min-height:44px;font:inherit;font-size:13.5px;border:1px solid transparent;background:transparent;padding:6px 8px;resize:vertical}
+#catBody textarea:hover{border-color:var(--line)}#catBody textarea:focus{background:#fff;border-color:var(--doppio)}
+tr.ro td{opacity:.62}
+tr.ro td.n{opacity:1}
+
+/* ---------- trava de edição (cadastros, PIN) ---------- */
+.lockbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;margin-bottom:20px;border:1px solid var(--line);background:var(--crema)}
+.lockbar.on{background:var(--doppio);color:var(--flat);border-color:var(--doppio)}
+.lockbar.on b{color:var(--latte)}
+.lockbar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;flex:none}
+.lockbar .tx{flex:1;min-width:220px;font-size:14px}
+.lockbar select,.lockbar input{width:auto;min-width:150px}
+.lockbar.on button{background:transparent;color:var(--flat);border-color:var(--latte)}
+.lockbar.on button:hover{background:rgba(252,249,244,.1)}
+.lock{max-width:420px;margin:4px 0}.lock input{margin:8px 0}
+
+/* ---------- listas de presença (gerar) ---------- */
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.list{border:1px solid var(--line);background:var(--flat);padding:0;margin-bottom:16px;animation:fade .25s ease;transition:box-shadow .2s,border-color .2s}
+.list:hover{border-color:var(--latte);box-shadow:var(--sh1)}
+.list h3{margin:0;padding:11px 16px;font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--crema);border-bottom:1px solid var(--line)}
+.list h3>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.list>.grid{padding:16px}
+.list.err{border-color:var(--err);box-shadow:0 0 0 2px rgba(160,72,48,.35)}
+.badge{background:var(--doppio);color:var(--flat);padding:1px 10px;font-size:16px;min-width:28px;text-align:center}
+.tag{font:700 11px/1.6 var(--b);background:var(--flat);border:1px solid var(--latte);border-radius:99px;padding:0 9px;text-transform:uppercase;letter-spacing:.04em}
+.time{display:flex;align-items:center;gap:8px}
+.time .to{font-weight:700;color:var(--mocha)}
+.end{background:var(--crema);border:1px solid var(--line);border-radius:var(--r);padding:9px 10px;min-width:72px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .nomes textarea{min-height:92px;font-size:13px}
 .nomes .cnt{font-size:12px;font-weight:700;color:var(--mocha)}
-.dig{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
-.dig .st{font-size:12px}
-/* presença digital */
-.gate{max-width:380px;margin:30px auto;text-align:center}
-.gate input{text-align:center;font-size:20px;letter-spacing:.3em;margin:10px 0}
-.sess{border:1px solid var(--latte);border-left:6px solid var(--mocha);border-radius:6px;padding:14px;margin-bottom:12px;background:var(--flat)}
-.sess.enc{border-left-color:var(--latte);opacity:.9}
-.sess h3{margin:0;font-size:19px;letter-spacing:.04em}
-.sess .sub{font-size:13px;margin:2px 0 8px}
-.prog{height:10px;background:var(--crema);border:1px solid var(--latte);border-radius:99px;overflow:hidden;margin:6px 0}
-.prog i{display:block;height:100%;background:var(--doppio)}
-.sess .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.pl{margin-top:10px;border-top:1px solid var(--latte)}
-.pl table{font-size:13px}
-.pl td{padding:5px 8px}
-.pl img{height:26px;background:#fff;border:1px solid var(--latte);border-radius:3px;vertical-align:middle}
-/* participantes em grade (estilo Excel) */
-.pgw{max-height:360px;overflow:auto;border:1px solid var(--mocha);border-radius:4px;background:#fff}
+.dig{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.dig .st{font-size:12.5px;font-weight:700}
+.agenda{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ag{background:var(--doppio);color:var(--flat);padding:5px 11px;font-size:12px}
+.ag span{color:var(--latte);font-weight:700}
+.pre{background:var(--crema);border:1px dashed var(--latte);padding:12px 16px}
+.pre label{display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:700;text-transform:none;font-variant:normal;letter-spacing:0;font-size:15px;margin:0}
+.pre input{width:20px;height:20px}
+.pre small{display:block;font-weight:400;font-size:12.5px;color:var(--ink2);margin:4px 0 0 30px}
+#prev{width:100%;height:85vh;border:1px solid var(--line);display:none;margin-top:16px;background:var(--flat);box-shadow:var(--sh1)}
+
+/* grade de participantes (estilo Excel) */
+.pgw{max-height:360px;overflow:auto;border:1px solid var(--latte);background:#fff}
 table.pg{border-collapse:collapse;width:100%;min-width:620px;font-size:13px}
-table.pg th{position:sticky;top:0;z-index:1;background:var(--latte);border:1px solid var(--mocha);padding:5px 6px;font-size:12px}
-table.pg td{border:1px solid #c9bfa9;padding:0}
-table.pg td.n{width:34px;text-align:center;background:var(--crema);font-size:12px}
+table.pg th{position:sticky;top:0;z-index:1;background:var(--crema);border:1px solid var(--line);padding:6px;font-size:12px}
+table.pg td{border:1px solid var(--line);padding:0}
+table.pg td.n{width:34px;text-align:center;background:var(--crema);font-size:12px;padding:6px 0}
 table.pg td.ck,table.pg th.ck{width:34px;text-align:center}
 table.pg td.ck input,table.pg th.ck input{width:auto;margin:0}
 table.pg td.a{width:40px;text-align:center}
-table.pg td input[data-c]:not([type=checkbox]){border:0;border-radius:0;background:transparent;padding:6px 7px;font-size:13px}
+table.pg td input[data-c]:not([type=checkbox]){border:0;border-radius:0;background:transparent;padding:7px 8px;font-size:13px;box-shadow:none}
 table.pg td input[data-c]{text-transform:uppercase}
-.list input:not([type=checkbox]):not([type=time]),.list textarea,.list select,#turma,#local,#catBody input,#catBody textarea,#instBody input,#newName,#newInst{text-transform:uppercase}
-.pre{background:var(--crema);border:1px dashed var(--latte);border-radius:10px;padding:10px 14px}
-.pre label{display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:700;text-transform:none;font-variant:normal;letter-spacing:0;font-size:15px;margin:0}
-.pre input{width:20px;height:20px;accent-color:var(--doppio)}
-.pre small{display:block;font-weight:400;font-variant:normal;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--mocha);margin:4px 0 0 30px}
-.hfil{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.hfil input[type=search]{flex:1;min-width:180px}
-.hfil button.on{background:var(--doppio);color:#fff}
-.pill{display:inline-block;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px;text-transform:uppercase}
-.pill.f{background:#e9dfcf;color:#3f3a31}.pill.d{background:#dfe9f5;color:#24476b}.pill.p{background:#fff0c2;color:#7a5b00}.pill.c{background:#dff1e2;color:#1f5a2c}
-#hbox{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;z-index:60;overflow:auto;padding:20px}
-#hbox .in{background:#fff;border-radius:14px;max-width:880px;width:100%;padding:20px}
-#hbox img.foto.zoom{max-width:none;width:170%;max-height:none}#hbox .in{overflow-x:auto}.mkt{width:100%;border-collapse:collapse;font-size:14px}.mkt td{padding:6px 4px;border-bottom:1px solid var(--latte);vertical-align:middle}.mkt td.r{text-align:right;white-space:nowrap}.mkt small{color:#6b5f55}button.mk{background:#fff;border:1px solid var(--latte)}button.mk.ok{background:#1f7a3a;color:#fff;border-color:#1f7a3a}button.mk.no{background:#c0392b;color:#fff;border-color:#c0392b}#hbox .extra{background:#faf5ec;border-radius:10px;padding:10px;margin-top:10px}.reg td,.reg th{padding:6px 8px;border-bottom:1px solid var(--latte);text-align:left;font-size:13px}.reg{width:100%;border-collapse:collapse}.sit-P{color:#1f7a3a;font-weight:700}.sit-A{color:#c0392b;font-weight:700}#hbox img.foto{max-width:100%;max-height:50vh;object-fit:contain;border:1px solid var(--latte);border-radius:8px;display:block;margin:10px 0}
-#hbox .pl2{columns:2;font-size:13px;margin:8px 0}@media(max-width:700px){#hbox .pl2{columns:1}}
-
 table.pg td input[data-c=nome]{min-width:200px}
-table.pg td input[data-c]:focus{background:#fffbe8;outline:2px solid var(--mocha);outline-offset:-2px}
-table.pg tr.inv td{background:#fbe3dc}
+table.pg td input[data-c]:focus{background:#fffbe8;outline:2px solid var(--doppio);outline-offset:-2px}
+table.pg tr.inv td{background:#f8e4dc}
 table.pg tr.inv td input[data-c=nome]{color:var(--err);font-weight:700}
 table.pg tr.off td:not(.ck):not(.a){opacity:.45}
-table.pg button.icon{padding:2px 7px;border:0;background:transparent;font-size:13px}
-.pgt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
-.tw.s{height:240px}
-td select{width:100%;padding:6px 8px;border-color:transparent;background:transparent;font-size:14px}td select:hover{border-color:var(--latte)}td select:focus{background:var(--flat)}
-.filt{display:flex;align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap}.filt label{margin:0}.filt select{width:auto;min-width:150px}
-.depgrid{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:24px 0}.depgrid button{min-width:150px;padding:18px 22px;font-family:"TW Cen MT Condensed","Tw Cen MT Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase;font-size:22px;letter-spacing:.05em}
-.depbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.depbar b{font-size:16px}
-.pinbox{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}.pinbox input{width:170px}
-td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:1px solid var(--latte);background:var(--flat);width:120px}
-.xl{min-width:190px}.xl label{display:block;font-size:11px;color:var(--mocha);margin:0 0 4px}.xl input{margin-top:1px;font-size:12px;padding:4px 6px}
-.atu table{width:100%;border-collapse:collapse}.atu td,.atu th{padding:6px 8px;border-bottom:1px solid var(--latte);text-align:left;font-size:13px}.atu .ok{color:var(--focus);font-weight:600}.atu .pend{color:var(--mocha)}
-.atuf{border:1px solid var(--latte);border-radius:6px;background:var(--crema);padding:12px;margin-top:12px}.atuf .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px}.atuf label{font-size:12px;color:var(--mocha);display:block}.atuf input[type=text],.atuf select{margin-top:2px}
-.atuf .pp{max-height:200px;overflow:auto;border:1px solid var(--latte);background:var(--flat);border-radius:6px;padding:6px 10px;margin:8px 0}.atuf .pp label{display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;text-transform:none;letter-spacing:0;font-variant:normal;font-size:13px;color:var(--doppio);padding:2px 0}.atuf .pp input{width:auto;min-width:0;margin:0;flex:none}.atuf .add label{display:inline-flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0}.atuf .add input{width:auto;margin:0}.atuf pre{max-height:220px;overflow:auto;background:var(--flat);border:1px solid var(--latte);padding:8px;font-size:11px;border-radius:6px}
-.lock{max-width:380px;margin:6px 0 4px}.lock input{margin:6px 0}
-#qrbox{position:fixed;inset:0;background:rgba(63,58,49,.6);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
-#qrbox .in{background:var(--flat);border-radius:10px;padding:22px;max-width:420px;width:100%;text-align:center}
-#qrbox canvas{width:100%;max-width:340px;image-rendering:pixelated}
-#qrbox p{word-break:break-all;font-size:12px}
-#catBody textarea{width:100%;min-width:230px;min-height:44px;font:inherit;border:1px solid #cfd6df;border-radius:6px;padding:5px 7px;resize:vertical}
+table.pg button.icon{padding:2px 7px;font-size:13px}
+.pgt{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.list input:not([type=checkbox]):not([type=time]),.list textarea,.list select,#turma,#local,#catBody input,#catBody textarea,#instBody input,#newName,#newInst{text-transform:uppercase}
+.list select{text-transform:none}
+
+/* barra de ações (gerar) */
+.bar{position:fixed;left:var(--side);right:0;bottom:0;z-index:30;background:rgba(252,249,244,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:12px 28px;display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap;box-shadow:0 -6px 20px rgba(63,58,49,.06)}
+.bar .sum{margin-right:auto;font-size:13px;color:var(--ink2)}
+.bar .sum b{color:var(--doppio);font-family:var(--h);font-size:20px;font-weight:500;letter-spacing:.02em;margin-right:4px}
+
+/* ---------- presença digital / física / histórico ---------- */
+.gate{max-width:400px;margin:24px auto;text-align:center}
+.gate input{text-align:center;font-size:22px;letter-spacing:.35em;margin:12px 0}
+.depgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:22px 0}
+.depgrid button{padding:22px 16px;font-family:var(--h);text-transform:uppercase;font-size:22px;font-weight:500;letter-spacing:.04em;border:1px solid var(--line);background:var(--flat);border-radius:0;flex-direction:column;gap:6px;transition:border-color .15s,box-shadow .15s,transform .15s}
+.depgrid button:hover{border-color:var(--doppio);box-shadow:var(--sh1);transform:translateY(-2px);background:var(--flat)}
+.depbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;background:var(--crema);border:1px solid var(--line)}
+.depbar b{font-size:15px}
+.pinbox{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}.pinbox input{width:180px}
+td.pin{width:300px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:1px solid var(--line);background:var(--flat);width:120px}
+.sess{border:1px solid var(--line);padding:16px 18px;margin-bottom:12px;background:var(--flat);transition:border-color .15s,box-shadow .15s;animation:fade .25s ease}
+.sess:hover{border-color:var(--latte);box-shadow:var(--sh1)}
+.sess.enc{background:var(--crema)}
+.sess h3{margin:0;font-size:20px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.sess .sub{font-size:13px;margin:3px 0 8px;color:var(--ink2)}
+.prog{height:8px;background:var(--crema);border:1px solid var(--line);overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;background:var(--doppio);transition:width .5s ease}
+.sess .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.pl{margin-top:12px;border-top:1px solid var(--line)}
+.pl table{font-size:13px}
+.pl td{padding:5px 8px}
+.pl img{height:26px;background:#fff;border:1px solid var(--line);vertical-align:middle}
+.hfil{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}.hfil input[type=search]{flex:1;min-width:200px}.hfil select,.hfil input[type=date]{width:auto}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font:700 11px/1.5 var(--b);margin-left:6px;text-transform:uppercase;letter-spacing:.04em;vertical-align:middle;border:1px solid transparent}
+.pill.f{background:var(--flat);border-color:var(--latte);color:var(--doppio)}
+.pill.d{background:var(--crema);border-color:var(--latte);color:var(--doppio)}
+.pill.p{background:var(--latte);color:var(--doppio)}
+.pill.c{background:var(--doppio);color:var(--flat)}
+.reg td,.reg th{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+.reg{width:100%;border-collapse:collapse}
+.sit-P{color:var(--doppio);font-weight:700}.sit-A{color:var(--err);font-weight:700}
+
+#sessBox{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px}#sessBox .sess{margin:0}#sessBox .empty{grid-column:1/-1}
+.sesstop{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+.pct{text-align:right;flex:none}.pct b{display:block;font-family:var(--h);font-weight:500;font-size:34px;line-height:1}.pct span{font-size:12px;color:var(--ink2)}
+.sess .pl{grid-column:1/-1}
+@media(max-width:600px){#sessBox{grid-template-columns:1fr}}
+/* janelas (histórico, QR) */
+#hbox,#qrbox{position:fixed;inset:0;background:rgba(40,36,30,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;z-index:60;overflow:auto;padding:28px 16px}
+#qrbox{align-items:center;z-index:61}
+#hbox .in,#qrbox .in{background:var(--paper);max-width:900px;width:100%;padding:24px;box-shadow:var(--sh2);animation:pop .22s ease;overflow-x:auto}
+#qrbox .in{max-width:420px;text-align:center}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+#qrbox canvas{width:100%;max-width:340px;image-rendering:pixelated;border:1px solid var(--line);padding:10px;background:#fff}
+#qrbox p{word-break:break-all;font-size:12px;color:var(--ink2)}
+#hbox img.foto{max-width:100%;max-height:52vh;object-fit:contain;border:1px solid var(--line);display:block;margin:12px 0;cursor:zoom-in}
+#hbox img.foto.zoom{max-width:none;width:170%;max-height:none;cursor:zoom-out}
+#hbox .pl2{columns:2;font-size:13px;margin:8px 0}
+#hbox .extra{background:var(--crema);padding:12px;margin-top:12px}
+.mkt{width:100%;border-collapse:collapse;font-size:14px}.mkt td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}.mkt td.r{text-align:right;white-space:nowrap}.mkt small{color:var(--ink2)}
+button.mk{background:var(--flat);border:1px solid var(--latte)}
+button.mk.ok{background:var(--doppio);color:var(--flat);border-color:var(--doppio)}
+button.mk.no{background:var(--err);color:var(--flat);border-color:var(--err)}
+
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:var(--r) 0 0 var(--r);margin-left:0}.seg button:last-child{border-radius:0 var(--r) var(--r) 0}
+/* ---------- atualização dos Excel ---------- */
+.atu table{width:100%;border-collapse:collapse}.atu td,.atu th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;vertical-align:middle}
+.atu .ok{color:var(--doppio);font-weight:700}.atu .ok::before{content:"● ";color:var(--doppio)}
+.atu .pend{color:var(--mocha);font-weight:700}.atu .pend::before{content:"○ "}
+.atuf{border:1px solid var(--latte);background:var(--crema);padding:16px 18px;margin-top:16px;animation:fade .25s ease}
+.atuf>b{font-family:var(--h);text-transform:uppercase;font-weight:500;font-size:20px;letter-spacing:.03em}
+.atuf .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 14px}
+.atuf label{font-size:11.5px;color:var(--mocha);display:block;font-variant:normal;text-transform:uppercase;letter-spacing:.06em}
+.atuf input[type=text],.atuf select{margin-top:3px;font-size:14px;letter-spacing:0;text-transform:none}
+.atuf .pp{max-height:220px;overflow:auto;border:1px solid var(--line);background:var(--flat);padding:8px 12px;margin:12px 0}
+.atuf .pp label{display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--doppio);padding:3px 0;margin:0}
+.atuf .pp input{width:auto;min-width:0;margin:0;flex:none}
+.atuf pre{max-height:260px;overflow:auto;background:var(--flat);border:1px solid var(--line);padding:10px;font-size:12px}
+.status{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);background:var(--flat);font-size:13px;margin:0 0 14px}
+.status .d{width:9px;height:9px;border-radius:50%;background:var(--doppio);flex:none}
+.status.warn .d{background:var(--err)}
+
+/* ---------- avisos ---------- */
+#toast{position:fixed;right:22px;bottom:86px;transform:translateY(16px);background:var(--doppio);color:var(--flat);padding:12px 18px 12px 16px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:80;max-width:min(440px,92vw);box-shadow:var(--sh2);display:flex;gap:10px;align-items:flex-start;font-size:14px}
+#toast::before{content:"✓";font-weight:700;color:var(--latte)}
+#toast.show{opacity:1;transform:none}
+#toast.err{background:var(--err)}
+#toast.err::before{content:"!";color:var(--flat)}
+.skel{height:64px;margin-bottom:10px;background:linear-gradient(90deg,var(--crema) 25%,var(--flat) 50%,var(--crema) 75%);background-size:200% 100%;animation:sk 1.2s infinite linear;border:1px solid var(--line)}
+@keyframes sk{to{background-position:-200% 0}}
+
+
+/* departamento no topo, abas internas, colunas do Excel */
+.depsw{display:flex;align-items:center;gap:8px;margin-left:auto;background:var(--crema);border:1px solid var(--line);padding:4px 6px 4px 12px;border-radius:var(--r)}
+.depsw label{margin:0;font-size:12px;color:var(--mocha)}
+.depsw select{width:auto;min-width:150px;padding:6px 30px 6px 10px;font-weight:700;background-color:var(--flat)}
+.depsw+.chips{margin-left:12px}
+nav.tabs button .lk{width:14px;height:14px;margin-left:auto;opacity:.65;stroke-width:2}
+nav.tabs button .dot+.lk{margin-left:6px}
+.subtabs{display:flex;gap:0;margin:0 0 18px;border-bottom:1px solid var(--latte);overflow-x:auto}
+.subtabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 18px;font-family:var(--h);text-transform:uppercase;font-weight:500;font-size:19px;letter-spacing:.03em;color:var(--mocha);white-space:nowrap}
+.subtabs button:hover{background:var(--crema);color:var(--doppio)}
+.subtabs button.on{color:var(--doppio);border-bottom-color:var(--doppio);background:none}
+.subtabs button b{font:700 12px var(--b);background:var(--crema);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.filt input[type=search]{flex:1;min-width:200px;width:auto}
+.filt label.ck{display:flex;align-items:center;gap:6px;font-variant:normal;letter-spacing:0;font-weight:600;font-size:13px;cursor:pointer}
+table.noxl .xcol{display:none}
+@media(max-width:960px){.depsw{margin-left:auto;padding:3px 4px 3px 8px}.depsw label{display:none}.depsw select{min-width:0;max-width:150px}}
+/* ---------- celular e tablet ---------- */
+@media(max-width:960px){
+  :root{--top:58px}
+  header.top{padding:0 14px;gap:12px}
+  header.top img{height:32px}
+  header.top h1{font-size:19px}
+  header.top p{display:none}
+  .chips{display:none}
+  .shell{display:block}
+  aside.side{position:sticky;top:var(--top);height:auto;z-index:35;padding:6px 8px;flex-direction:row;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;box-shadow:0 2px 8px rgba(63,58,49,.15)}
+  aside.side::-webkit-scrollbar{display:none}
+  .side .grp,.side .foot{display:none}
+  nav.tabs{flex-direction:row;padding:0;gap:4px}
+  nav.tabs button{width:auto;white-space:nowrap;padding:9px 12px;font-size:13.5px}
+  nav.tabs button.on::before{display:none}
+  main{padding:18px 14px 140px}
+  .ph h1{font-size:30px}
+  section.card,.card{padding:18px 16px}
+  .sh{margin:-18px -16px 16px;padding:12px 16px}
+  .bar{left:0;padding:10px 14px}
+  .bar .sum{width:100%;text-align:center}
+  #toast{left:14px;right:14px;bottom:120px;max-width:none}
+}
+@media(max-width:600px){
+  header.top .t{display:none}
+  .bar button{flex:1;padding:10px 6px;font-size:13px}
+  .ph h1{font-size:26px}
+  #hbox .pl2{columns:1}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{aside.side,header.top,.bar,#toast{display:none}.shell{display:block}}
+
 </style>
 </head>
 <body>
-<header>
+<header class="top">
   <img id="logo" alt="Keurig Dr Pepper — Coffee Operating Unit">
-  <div class="t"><h1>Gerador de Lista de Presença</h1><p>Registro de Treinamento · FRM-01-032</p></div>
+  <div class="t"><h1>Lista de Presença</h1><p>Registro de Treinamento · FRM-01-032 · Piumhi</p></div>
+  <div class="depsw" title="Departamento em que você está trabalhando: vale para Gerar listas, Presença digital e Presença física"><label for="depSel">Departamento</label><select id="depSel"></select></div>
   <div class="chips"><span class="chip"><b id="cLists">0</b> listas</span><span class="chip"><b id="cDate">—</b></span><span class="chip"><b id="cTrain">0</b> treinamentos</span><span class="chip"><b id="cInstr">0</b> instrutores</span></div>
 </header>
-<nav class="tabs"><button id="tabG" class="on" onclick="showTab('gerar')">Gerar listas</button><button id="tabC" onclick="showTab('cad')">Cadastros</button><button id="tabD" onclick="showTab('digital')">Presença digital<span class="dot" id="tabDn"></span></button><button id="tabF" onclick="showTab('fis')">Presença física<span class="dot" id="tabFn"></span></button><button id="tabH" onclick="showTab('hist')">Histórico</button><button id="tabA" onclick="showTab('atu')">Atualização</button></nav>
+<div class="shell">
+<aside class="side" aria-label="Menu">
+  <div class="grp">Dia a dia</div>
+  <nav class="tabs">
+    <button id="tabG" class="on" onclick="showTab('gerar')"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Gerar listas</span></button>
+    <button id="tabD" onclick="showTab('digital')"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19"/><path d="M10 6h4M11 18h2"/></svg><span>Presença digital</span><span class="dot" id="tabDn"></span></button>
+    <button id="tabF" onclick="showTab('fis')"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Presença física</span><span class="dot" id="tabFn"></span></button>
+    <div class="grp">Configurar</div>
+    <button id="tabC" onclick="showTab('cad')"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><span>Cadastros</span></button>
+    <div class="grp">Restrito · com PIN</div>
+    <button id="tabH" onclick="showTab('hist')"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/><path d="M12 8v4l3 2"/></svg><span>Histórico</span><svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+    <button id="tabA" onclick="showTab('atu')"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M4 9h16M4 15h16M10 3v18"/><path d="M14 12l3 0" /></svg><span>Atualização SHE</span><svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+  </nav>
+  <div class="foot"><a href="manual.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>Manual do site</a><br>JDE Peet's · SHE Piumhi</div>
+</aside>
 
 <main>
-<div id="v-gerar">
+<div class="ph"><div><span class="eb" id="phE"></span><h1 id="phT"></h1><p id="phD"></p></div></div>
+<div class="view" id="v-gerar">
 <section class="card" id="s2">
   <div class="sh"><span class="num">1</span><h2>Dados do dia</h2></div>
   <div class="grid">
@@ -177,8 +372,6 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
   <div class="sh"><span class="num">2</span><h2>Listas de presença</h2>
     <label for="qty" style="margin:0">Quantidade</label>
     <input type="number" id="qty" min="1" max="50" value="1" style="width:80px">
-    <label for="depSel" style="margin:0">Departamento</label>
-    <select id="depSel" style="width:auto;min-width:130px"></select>
   </div>
   <div class="tools">
     <button class="small" onclick="copyFirst('instrutor')">Copiar instrutor da lista 1 para todas</button>
@@ -192,8 +385,8 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
 
 <iframe id="prev" title="Pré-visualização"></iframe>
 </div>
-<div id="v-cad" style="display:none">
-<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px"><a class="small primary" href="manual.html" target="_blank" rel="noopener" style="text-decoration:none;padding:8px 16px;border-radius:8px;font-weight:700;background:#403a33;color:#fff">📖 Ver manual</a><span class="hint" style="margin:0">Guia completo de todas as ferramentas do site e de como usar cada uma (dá para imprimir ou salvar em PDF).</span></div>
+<div class="view" id="v-cad" style="display:none">
+<div class="subtabs" id="cadTabs" role="tablist"><button data-ct="s1" class="on" onclick="cadTab('s1')">Treinamentos <b id="cTrain2"></b></button><button data-ct="s4" onclick="cadTab('s4')">Instrutores <b id="cInstr2"></b></button><button data-ct="s5" onclick="cadTab('s5')">Departamentos e PINs</button></div>
 <section class="card" id="s1">
   <div class="sh"><span class="num">1</span><h2>Treinamentos e carga horária</h2>
     <span class="chip" id="syncChip">Cadastro oficial</span>
@@ -201,8 +394,8 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
     <button class="small" id="undoBtn" onclick="undoPublish()" style="display:none" title="Volta o cadastro de todos para a versão anterior">Desfazer última publicação</button>
     <button class="small" onclick="exportCat()">Exportar</button>
     <button class="small" onclick="$('imp').click()">Importar</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
-  <div class="filt"><label for="catDepF">Departamento</label><select id="catDepF"></select></div>
-  <div class="tw"><table><thead><tr><th>#</th><th>Treinamento</th><th>Carga horária (h)</th><th>Departamento</th><th>Conteúdo do treinamento</th><th>Excel (atualização)</th><th></th></tr></thead><tbody id="catBody"></tbody></table></div>
+  <div class="filt"><input type="search" id="catBusca" placeholder="Buscar treinamento..." oninput="renderCat()"><label for="catDepF">Departamento</label><select id="catDepF"></select><label class="ck"><input type="checkbox" id="catXl" onchange="$('catTbl').classList.toggle('noxl',!this.checked)"> Mostrar campos do Excel</label></div>
+  <div class="tw"><table id="catTbl" class="noxl"><thead><tr><th>#</th><th>Treinamento</th><th>Carga horária (h)</th><th>Departamento</th><th>Conteúdo do treinamento</th><th class="xcol">Excel (atualização)</th><th></th></tr></thead><tbody id="catBody"></tbody></table></div>
   <div class="add">
     <input class="nm" id="newName" placeholder="Nome do novo treinamento">
     <input class="ch" id="newCarga" inputmode="decimal" placeholder="Carga (ex.: 0,5)">
@@ -216,7 +409,7 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
   <div class="sh"><span class="num">2</span><h2>Instrutores</h2>
     <span class="chip" id="instChip">Cadastro oficial</span>
     <button class="small primary" onclick="publishInstr(true)" title="Publica o cadastro para todos">Publicar para todos</button></div>
-  <div class="filt"><label for="instDepF">Departamento</label><select id="instDepF"></select></div>
+  <div class="filt"><input type="search" id="instBusca" placeholder="Buscar instrutor..." oninput="renderInstr()"><label for="instDepF">Departamento</label><select id="instDepF"></select></div>
   <div class="tw s"><table><thead><tr><th>#</th><th>Nome do instrutor</th><th>Departamento</th><th></th></tr></thead><tbody id="instBody"></tbody></table></div>
   <div class="add">
     <input class="nm" id="newInst" placeholder="Nome do novo instrutor" maxlength="80">
@@ -243,36 +436,37 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
       <button class="primary" onclick="addDep()">+ Adicionar</button>
     </div>
   </div>
-  <p class="hint">Cada departamento tem o seu PIN e só vê as próprias listas de presença digital. Departamento sem PIN próprio abre só com o PIN mestre. O PIN mestre é o <b>GESTAO_PIN</b> do Vercel e abre todos os departamentos.</p>
+  <p class="hint">O PIN do departamento abre o <b>Histórico</b> daquele departamento (Gerar listas, Presença digital, Presença física e Cadastros não pedem PIN). Departamento sem PIN próprio abre o Histórico só com o PIN mestre. Com o quadro liberado, você também pode excluir vários treinamentos ou instrutores de uma vez e desfazer publicações. O PIN mestre é o <b>GESTAO_PIN</b> do Vercel e abre todos os departamentos.</p>
 </section>
 
 </div>
-<div id="v-atu" style="display:none" class="atu">
+<div class="view atu" id="v-atu" style="display:none">
 <section class="card">
-  <div class="sh"><span class="num">★</span><h2>Atualização dos Excel de treinamentos</h2>
+  <div class="sh"><span class="num">★</span><h2>Listas concluídas</h2>
     <button class="small" id="atuRec" onclick="atuCarregar()" style="display:none">Atualizar lista</button>
     <button class="small" id="atuBlq" onclick="atuSair(true)" style="display:none">Bloquear</button></div>
   <div id="atuLock" class="lock">
     <p class="hint" style="margin-top:0">Área restrita à SHE. Digite o <b>PIN mestre</b> para enviar as presenças confirmadas para os Excel de treinamentos (colaboradores e terceiros fixos).</p>
-    <input type="password" id="atuPinIn" autocomplete="off" placeholder="PIN mestre">
+    <input type="password" id="atuPinIn" autocomplete="off" placeholder="PIN mestre" onkeydown="if(event.key==='Enter')atuLiberar()">
     <button class="primary" onclick="atuLiberar()">Liberar</button>
     <p class="hint" id="atuLockMsg"></p>
   </div>
   <div id="atuPan" style="display:none">
-    <p class="hint" id="atuEmail"></p>
-    <div class="tw" style="height:auto;max-height:320px;overflow:auto"><table><thead><tr><th>Data</th><th>Treinamento</th><th>Departamento</th><th>Lista</th><th>Presentes</th><th>Situação</th><th></th></tr></thead><tbody id="atuBody"></tbody></table></div>
+    <div class="status" id="atuEmail"></div>
+    <div class="hfil"><input type="search" id="atuBusca" placeholder="Buscar treinamento ou departamento..." oninput="atuRender()"><button class="small on" id="atuFP" onclick="atuFiltro('pend')">Pendentes <span id="atuNP"></span></button><button class="small" id="atuFT" onclick="atuFiltro('todas')">Todas</button></div>
+    <div class="tw" style="max-height:340px"><table><thead><tr><th>Data</th><th>Treinamento</th><th>Departamento</th><th>Lista</th><th>Presentes</th><th>Situação</th><th></th></tr></thead><tbody id="atuBody"></tbody></table></div>
     <div id="atuForm"></div>
     <p class="hint">Só aparecem listas <b>concluídas</b> (física com foto conferida, ou digital encerrada). O envio manda um e-mail com o lote e o Power Automate acrescenta as linhas no Excel: nunca apaga nem troca linha. Quem já tinha o treinamento fica como <b>RECICLADO</b> (histórico) e o novo entra como <b>APROVADO</b>. O nome precisa ser igual ao do cadastro do Excel; o que não bater volta como pendência no e-mail de resultado.</p>
   </div>
 </section>
 </div>
-<div id="v-digital" style="display:none">
+<div class="view" id="v-digital" style="display:none">
 <section class="card">
   <div class="sh"><span class="num">★</span><h2 id="tituloDig">Presença digital</h2>
     <button class="small" onclick="atualizarAba()" id="atuBtn" style="display:none">Atualizar</button>
-    <button class="small" onclick="sairPin()" id="sairBtn" style="display:none">Trocar departamento</button></div>
+    <button class="small" onclick="sairPin()" id="sairBtn" style="display:none">Sair / trocar departamento</button></div>
   <div id="depEsc" class="gate" style="max-width:none">
-    <p>Escolha o departamento para ver as listas de assinatura, o QR code e baixar o PDF assinado.</p>
+    <p>O Histórico guarda as listas concluídas e encerradas. Escolha o departamento e digite o PIN dele (ou o PIN mestre).</p>
     <div class="depgrid" id="depGrid"></div>
   </div>
   <div id="gate" class="gate" style="display:none">
@@ -282,7 +476,8 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
     <p class="hint" id="gateMsg"></p>
   </div>
   <div id="painel" style="display:none">
-    <div class="depbar"><span>Departamento: <b id="depAtualNome"></b></span><button class="small" onclick="$('pinTroca').style.display=$('pinTroca').style.display==='none'?'':'none'">Alterar PIN deste departamento</button></div>
+    <p class="sub" id="subDig" style="margin:-8px 0 14px;color:var(--ink2);font-size:13px"></p>
+    <div class="depbar" id="depbarH"><span>Histórico de <b id="depAtualNome"></b></span><button class="small" onclick="$('pinTroca').style.display=$('pinTroca').style.display==='none'?'':'none'">Alterar PIN deste departamento</button></div>
     <div id="pinTroca" class="pinbox" style="display:none">
       <input type="password" id="pinNovo" autocomplete="new-password" placeholder="Novo PIN (mín. 4)" maxlength="20">
       <input type="password" id="pinNovo2" autocomplete="new-password" placeholder="Repita o novo PIN" maxlength="20">
@@ -291,10 +486,8 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
     <div id="blocoDig"><p class="hint" style="margin:0 0 12px">Para criar uma lista digital, marque <b>Pré-registrar os participantes</b> na lista (aba <b>Gerar listas</b>), digite os nomes e clique em <b>Abrir para assinatura digital</b>. Quem assina usa o link ou o QR code, sem PIN. Ao encerrar a lista, ela vai para o <b>Histórico</b>.</p>
     <div id="sessBox"></div></div>
     <div id="blocoHist" style="display:none"><p class="hint" id="hFisHint" style="margin:0 0 12px;display:none">Listas <b>impressas aguardando a foto</b>. Cada lista impressa tem um <b>QR code no canto inferior</b>: leia com o celular, tire a foto da lista assinada e envie. Pelo computador, clique em <b>Foto pelo celular (QR)</b> no cartão. Depois confira os presentes e conclua; a lista vai para o <b>Histórico</b>.</p><p class="hint" id="hHistHint" style="margin:0 0 12px">Aqui ficam as listas <b>digitais encerradas</b> e as listas <b>físicas</b> (impressas com participantes). A lista física fica <b>pendente</b> até você anexar a foto da lista assinada e conferir. Cada departamento vê só as suas.</p>
-      <div class="hfil" id="hvRow"><button class="small on" id="hvL" onclick="hVista('listas')">Listas</button><button class="small" id="hvR" onclick="hVista('reg')">Registros por pessoa</button></div>
-      <div id="hListas"><div class="hfil" id="hFilRow"><input type="search" id="hBusca" placeholder="Buscar treinamento, instrutor, turma..." oninput="renderHist()"><select id="hMes" onchange="renderHist()" title="Filtrar por mês"><option value="">Todos os meses</option></select><button class="small primary" id="hBkp" onclick="baixarBackup()" title="Baixa em ZIP, em PDF, as listas que estão filtradas na tela">Baixar backup (ZIP)</button>
-        <button class="small on" data-hf="todas" onclick="hFiltro('s','todas',this)">Todas</button><button class="small" data-hf="pendente" onclick="hFiltro('s','pendente',this)">Pendentes</button><button class="small" data-hf="concluida" onclick="hFiltro('s','concluida',this)">Concluídas</button>
-        <button class="small on" data-hf="todos" onclick="hFiltro('t','todos',this)">Física + digital</button><button class="small" data-hf="fisica" onclick="hFiltro('t','fisica',this)">Físicas</button><button class="small" data-hf="digital" onclick="hFiltro('t','digital',this)">Digitais</button></div>
+      <div class="hfil" id="hvRow"><span class="seg"><button class="small on" id="hvL" onclick="hVista('listas')">Listas</button><button class="small" id="hvR" onclick="hVista('reg')">Registros por pessoa</button></span></div>
+      <div id="hListas"><div class="hfil" id="hFilRow"><input type="search" id="hBusca" placeholder="Buscar treinamento, instrutor, turma..." oninput="renderHist()"><select id="hMes" onchange="renderHist()" title="Filtrar por mês"><option value="">Todos os meses</option></select><span class="seg"><button class="small on" data-hf="todas" onclick="hFiltro('s','todas',this)">Todas</button><button class="small" data-hf="pendente" onclick="hFiltro('s','pendente',this)">Pendentes</button><button class="small" data-hf="concluida" onclick="hFiltro('s','concluida',this)">Concluídas</button></span><span class="seg"><button class="small on" data-hf="todos" onclick="hFiltro('t','todos',this)">Física + digital</button><button class="small" data-hf="fisica" onclick="hFiltro('t','fisica',this)">Físicas</button><button class="small" data-hf="digital" onclick="hFiltro('t','digital',this)">Digitais</button></span><button class="small primary" id="hBkp" onclick="baixarBackup()" title="Baixa em ZIP, em PDF, as listas que estão filtradas na tela">Baixar backup (ZIP)</button></div>
       <div id="histBox"></div></div>
       <div id="hReg" style="display:none"><p class="hint" style="margin:0 0 10px">Uma linha por pessoa e treinamento, das listas <b>concluídas</b> (físicas conferidas e digitais encerradas). Serve para saber quem fez cada treinamento e quem faltou. Os nomes aparecem só com primeiro e último nome.</p>
         <div class="hfil"><input type="search" id="rBusca" placeholder="Buscar nome, RE, treinamento..." oninput="renderReg()"><input type="date" id="rDe" onchange="renderReg()" title="De"><input type="date" id="rAte" onchange="renderReg()" title="Até">
@@ -308,8 +501,10 @@ td.pin{width:290px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
 <input type="file" id="fotoIn" accept="image/*" capture="environment" style="display:none">
 <div id="qrbox" onclick="if(event.target===this)fecharQR()"><div class="in"><h3 id="qrT" style="margin:0 0 10px"></h3><canvas id="qrC"></canvas><p id="qrL"></p><button class="primary" onclick="fecharQR()">Fechar</button></div></div>
 </main>
+</div>
 
 <div class="bar" id="bar">
+  <span class="sum" id="barSum"></span>
   <button onclick="clearAll()">Limpar listas</button>
   <button onclick="run(true)">Pré-visualizar</button>
   <button class="primary" id="dl" onclick="run(false)">Baixar PDF</button>
@@ -325,6 +520,7 @@ const tplBytes=(b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.l
 const $=id=>document.getElementById(id);
 const KC='lista-presenca-catalogo-v2',KS='lista-presenca-estado-v2';
 let catalog=[],lists=[];   // lists: {tid,nome,carga,inicio,manual,instrutor,extra}
+const nn=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 let deps=[{id:'xi',nome:'XI',temPin:false}],curDep='xi';
 let instrs=[],iuid=1,iDirty=false,iApi=false,iProt=false,iTimer=null,iPub=false;
 let uid=1,dirty=false,apiOn=false,apiProt=false,pubTimer=null,declined=false,publishing=false;
@@ -382,6 +578,7 @@ $('depSel').addEventListener('change',()=>{
     l.dep=nd;
   });
   renderLists();toast('Departamento: '+depNome(nd)+'.');
+  abertas={};if(aba==='digital'||aba==='fis')initDigital();contar();
 });
 $('catDepF').addEventListener('change',renderCat);
 $('instDepF').addEventListener('change',renderInstr);
@@ -455,7 +652,7 @@ function saveCat(mark){
   updateSync();
   if(mark!==false&&apiOn){clearTimeout(pubTimer);pubTimer=setTimeout(()=>doPublish(false),1500)}
 }
-function updateSync(){const u=$('undoBtn');if(u)u.style.display=apiOn?'':'none';const c=$('syncChip');if(!c)return;c.textContent=publishing?'Publicando...':dirty?'Alterações não publicadas':'Cadastro oficial';c.className='chip'+(dirty||publishing?' warn':'')}
+function updateSync(){const u=$('undoBtn');if(u)u.style.display=apiOn&&pinMestre?'':'none';const c=$('syncChip');if(!c)return;c.textContent=publishing?'Publicando...':dirty?'Alterações não publicadas':'Cadastro oficial';c.className='chip'+(dirty||publishing?' warn':'')}
 const xl=x=>({tabColab:String(x.tabColab||'').trim().slice(0,60),tabTerc:String(x.tabTerc||'').trim().slice(0,60),nomeExcel:String(x.nomeExcel||'').trim().slice(0,120),validade:Math.round(Number(x.validade))>0?Math.round(Number(x.validade)):0});
 function cleanCat(a){return a.map((x,i)=>({id:x.id!=null?x.id:i+1,nome:String(x.nome||'').trim(),carga:parseNum(x.carga),dep:x.dep||'xi',conteudo:String(x.conteudo||'').trim().slice(0,600),...xl(x)})).filter(x=>x.nome&&x.carga!=null)}
 const catHash=a=>JSON.stringify(a.map(x=>[x.nome,x.carga,x.dep||'xi',x.conteudo||'',x.tabColab||'',x.tabTerc||'',x.nomeExcel||'',x.validade||0]));
@@ -490,41 +687,34 @@ async function syncRemote(){
   if(confirm('O cadastro oficial foi atualizado, mas você tem alterações neste computador que não foram publicadas.\n\nOK = usar o cadastro oficial (descarta as suas alterações)\nCancelar = manter o seu')){applyRemote(cl,h);toast('Cadastro oficial carregado.')}
   else{try{localStorage.setItem(KH,h)}catch(e){}}
 }
-async function doPublish(manual){
+async function doPublish(manual,semPin){
   if(!apiOn||publishing)return;
-  if(declined&&!manual)return;
-  let senha='';
-  if(apiProt){
-    try{senha=sessionStorage.getItem('senha-edicao')||''}catch(e){}
-    if(!senha){
-      senha=prompt('Senha de edição do cadastro (para publicar para todos):')||'';
-      if(!senha){declined=true;toast('Alterações salvas só neste computador. Use "Publicar para todos" quando quiser.');return}
-    }
-  }
-  declined=false;publishing=true;updateSync();
+  publishing=true;updateSync();
   try{
-    const r=await fetch('api/catalogo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha,itens:catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep,conteudo:t.conteudo||'',...xl(t)}))})});
-    if(r.status===401){try{sessionStorage.removeItem('senha-edicao')}catch(e){}declined=true;toast('Senha incorreta. Nada foi publicado.',1)}
-    else if(!r.ok){toast('Não consegui publicar agora. Tente de novo.',1)}
+    const r=await fetch('api/catalogo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:semPin?'':pinCad(),itens:catalog.map(t=>({id:t.id,nome:t.nome,carga:t.carga,dep:t.dep,conteudo:t.conteudo||'',...xl(t)}))})});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401&&!semPin){pinMestre='';try{sessionStorage.removeItem('pin-mestre')}catch(e){}publishing=false;return doPublish(manual,true)}
+    if(r.status===403){toast(j.erro||'Mudança recusada.',1);publishing=false;await recarregarCat()}
+    else if(!r.ok){toast(j.erro||'Não consegui publicar agora. Tente de novo.',1)}
     else{
-      try{if(senha)sessionStorage.setItem('senha-edicao',senha);localStorage.setItem(KD,'');localStorage.setItem(KH,catHash(catalog))}catch(e){}
-      dirty=false;toast('Publicado para todos!');
+      dirty=false;try{localStorage.setItem(KD,'')}catch(e){}
+      const cl=cleanCat(j.itens||[]);
+      if(cl.length&&catHash(cl)!==catHash(catalog)){publishing=false;applyRemote(cl,catHash(cl))}else{try{localStorage.setItem(KH,catHash(catalog))}catch(e){}}
+      if(manual)toast('Publicado para todos!');
     }
   }catch(e){toast('Sem conexão. Nada foi publicado.',1)}
   publishing=false;updateSync();
 }
 async function undoPublish(){
-  if(!apiOn)return;
+  if(!apiOn||!pinMestre){toast('Para desfazer, libere antes o quadro Departamentos e PINs com o PIN mestre.',1);cadTab('s5');return}
   if(!confirm('Desfazer a última publicação? O cadastro de todos volta para a versão anterior.'))return;
   clearTimeout(pubTimer);
-  let senha='';try{senha=sessionStorage.getItem('senha-edicao')||''}catch(e){}
-  if(apiProt&&!senha){senha=prompt('Senha de edição do cadastro:')||'';if(!senha)return}
   try{
-    const r=await fetch('api/catalogo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'restaurar',senha})});
+    const r=await fetch('api/catalogo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'restaurar',pin:pinMestre})});
+    const j=await r.json().catch(()=>({}));
     if(r.status===404){toast('Não há versão anterior para restaurar.',1);return}
-    if(r.status===401){toast('Senha incorreta.',1);return}
-    if(!r.ok){toast('Não consegui desfazer agora.',1);return}
-    const j=await r.json();const cl=cleanCat(j.itens||[]);
+    if(!r.ok){toast(j.erro||'Não consegui desfazer agora.',1);return}
+    const cl=cleanCat(j.itens||[]);
     if(cl.length){applyRemote(cl,catHash(cl));toast('Última publicação desfeita.')}
   }catch(e){toast('Sem conexão.',1)}
 }
@@ -538,16 +728,16 @@ async function publishCat(){
   toast(ok?'Cadastro copiado! No GitHub: Ctrl+A, Ctrl+V e Commit changes.':'Não consegui copiar; use Exportar e envie o arquivo ao GitHub.',!ok);
 }
 function renderCat(){
-  const b=$('catBody'),f=$('catDepF').value,rows=catalog.filter(t=>!f||t.dep===f);
+  const b=$('catBody'),f=$('catDepF').value,q=nn(($('catBusca')||{}).value||''),rows=catalog.filter(t=>(!f||t.dep===f)&&(!q||nn(t.nome+' '+(t.conteudo||'')).includes(q)));
   if(!rows.length){b.innerHTML='<tr><td colspan="7" class="empty">Nenhum treinamento'+(f?' neste departamento':' cadastrado')+'. Adicione abaixo.</td></tr>'}
   else b.innerHTML=rows.map((t,i)=>`<tr data-id="${t.id}"><td class="n">${i+1}</td>
     <td><input data-k="nome" value="${esc(t.nome)}" aria-label="Nome do treinamento"></td>
     <td class="c"><input data-k="carga" inputmode="decimal" value="${fmtNum(t.carga)}" aria-label="Carga horária"></td>
     <td class="c"><select data-k="dep" aria-label="Departamento">${depOpts(t.dep)}</select></td>
     <td><textarea data-k="conteudo" rows="2" maxlength="600" placeholder="O que será tratado neste treinamento" aria-label="Conteúdo do treinamento">${esc(t.conteudo||'')}</textarea></td>
-    <td class="xl"><label>Validade (dias)<input data-k="validade" inputmode="numeric" maxlength="4" value="${t.validade||''}" placeholder="365"></label><label>Aba – colaboradores<input data-k="tabColab" maxlength="60" value="${esc(t.tabColab||'')}" placeholder="ex.: LOTOTO"></label><label>Aba – terceiros fixos<input data-k="tabTerc" maxlength="60" value="${esc(t.tabTerc||'')}" placeholder="ex.: LOTOTO"></label><label>Nome no Excel (se diferente)<input data-k="nomeExcel" maxlength="120" value="${esc(t.nomeExcel||'')}" placeholder="igual ao nome ao lado"></label></td>
+    <td class="xl xcol"><label>Validade (dias)<input data-k="validade" inputmode="numeric" maxlength="4" value="${t.validade||''}" placeholder="365"></label><label>Aba – colaboradores<input data-k="tabColab" maxlength="60" value="${esc(t.tabColab||'')}" placeholder="ex.: LOTOTO"></label><label>Aba – terceiros fixos<input data-k="tabTerc" maxlength="60" value="${esc(t.tabTerc||'')}" placeholder="ex.: LOTOTO"></label><label>Nome no Excel (se diferente)<input data-k="nomeExcel" maxlength="120" value="${esc(t.nomeExcel||'')}" placeholder="igual ao nome ao lado"></label></td>
     <td class="a"><button class="icon danger" title="Excluir" onclick="delTraining(${t.id})">✕</button></td></tr>`).join('');
-  $('cTrain').textContent=catalog.length;
+  $('cTrain').textContent=catalog.length;$('cTrain2').textContent=catalog.length;
 }
 $('catBody').addEventListener('input',e=>{
   const tr=e.target.closest('tr[data-id]');if(!tr)return;
@@ -630,9 +820,9 @@ function reconcileInstr(){
 }
 function renderInstr(){
   const b=$('instBody');
-  const f=$('instDepF').value,rows=instrs.filter(t=>!f||t.dep===f);
+  const f=$('instDepF').value,q=nn(($('instBusca')||{}).value||''),rows=instrs.filter(t=>(!f||t.dep===f)&&(!q||nn(t.nome).includes(q)));
   b.innerHTML=rows.length?rows.map((t,i)=>`<tr data-id="${t.id}"><td class="n">${i+1}</td><td><input data-k="nome" value="${esc(t.nome)}" maxlength="80" aria-label="Nome do instrutor"></td><td class="c"><select data-k="dep" aria-label="Departamento">${depOpts(t.dep)}</select></td><td class="a"><button class="icon danger" title="Excluir" onclick="delInstr(${t.id})">✕</button></td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nenhum instrutor'+(f?' neste departamento':' cadastrado')+'. Adicione abaixo.</td></tr>';
-  $('cInstr').textContent=instrs.length;updInstSync();
+  $('cInstr').textContent=instrs.length;$('cInstr2').textContent=instrs.length;updInstSync();
 }
 $('instBody').addEventListener('input',e=>{
   const tr=e.target.closest('tr[data-id]');if(!tr)return;
@@ -661,22 +851,21 @@ function delInstr(id){
   lists.forEach(l=>{if(l.iid===id){l.iid=null;l.instrutor=''}});
   saveInstr();save();renderInstr();refreshInstrSelects();toast('Instrutor excluído.');
 }
-function senhaEdicao(msg){
-  let senha='';try{senha=sessionStorage.getItem('senha-edicao')||''}catch(e){}
-  if(!senha)senha=prompt(msg)||'';
-  return senha;
-}
-async function publishInstr(manual){
+async function publishInstr(manual,semPin){
   if(!iApi){if(manual)toast('Sem conexão com o servidor: o cadastro fica só neste computador.',1);return}
   if(iPub)return;
-  let senha='';
-  if(iProt){senha=senhaEdicao('Senha de edição do cadastro (para publicar para todos):');if(!senha){toast('Alterações salvas só neste computador.');return}}
   iPub=true;updInstSync();
   try{
-    const r=await fetch('api/instrutores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha,itens:instrs.map(x=>({id:x.id,nome:x.nome,dep:x.dep}))})});
-    if(r.status===401){try{sessionStorage.removeItem('senha-edicao')}catch(e){}toast('Senha incorreta. Nada foi publicado.',1)}
-    else if(!r.ok)toast('Não consegui publicar agora. Tente de novo.',1);
-    else{try{if(senha)sessionStorage.setItem('senha-edicao',senha);localStorage.setItem(KID,'')}catch(e){}iDirty=false;if(manual)toast('Publicado para todos!')}
+    const r=await fetch('api/instrutores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:semPin?'':pinCad(),itens:instrs.map(x=>({id:x.id,nome:x.nome,dep:x.dep}))})});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401&&!semPin){pinMestre='';try{sessionStorage.removeItem('pin-mestre')}catch(e){}iPub=false;return publishInstr(manual,true)}
+    if(r.status===403){toast(j.erro||'Mudança recusada.',1);iDirty=false;try{localStorage.setItem(KID,'')}catch(e){}iPub=false;await syncInstr();return}
+    else if(!r.ok)toast(j.erro||'Não consegui publicar agora. Tente de novo.',1);
+    else{
+      try{localStorage.setItem(KID,'')}catch(e){}iDirty=false;
+      if(Array.isArray(j.itens)){const novo=j.itens.filter(x=>x&&x.nome).map(x=>({...x,dep:x.dep||'xi'}));if(JSON.stringify(novo)!==JSON.stringify(instrs)){instrs=novo;iuid=Math.max(1,...instrs.map(x=>x.id+1));saveInstr(false);reconcileInstr();renderInstr();refreshInstrSelects();save()}}
+      if(manual)toast('Publicado para todos!');
+    }
   }catch(e){toast('Sem conexão. Nada foi publicado.',1)}
   iPub=false;updInstSync();
 }
@@ -687,12 +876,26 @@ async function syncInstr(){
     iApi=true;iProt=!!j.protegido;
     if(Array.isArray(j.itens)){
       if(!iDirty){instrs=j.itens.filter(x=>x&&x.nome).map(x=>({...x,dep:x.dep||'xi'}));iuid=Math.max(1,...instrs.map(x=>x.id+1));saveInstr(false);reconcileInstr();renderInstr();refreshInstrSelects();save()}
-      else publishInstr(false);
-    }else if(instrs.length)publishInstr(false);   // servidor ainda sem cadastro: publica o que já existe aqui
+      else if(cadOk())publishInstr(false);
+      else if(0){instrs=j.itens.filter(x=>x&&x.nome).map(x=>({...x,dep:x.dep||'xi'}));iuid=Math.max(1,...instrs.map(x=>x.id+1));iDirty=false;try{localStorage.setItem(KID,'')}catch(e){}saveInstr(false);reconcileInstr();renderInstr();refreshInstrSelects();save()}
+    }else if(instrs.length&&cadOk())publishInstr(false);   // servidor ainda sem cadastro: publica o que já existe aqui
     updInstSync();
   }catch(e){}
 }
 
+
+/* ---------- cadastros: abertos a todos (o servidor impede excluir mais de 3 itens de uma vez sem o PIN mestre) ---------- */
+const cadOk=()=>true,canEd=()=>true;
+function cadToque(){}
+function cadTravarLinhas(){}
+let cadAba='s1';
+function cadRender(){cadTab(cadAba);updateSync()}
+function cadTab(id){
+  cadAba=id;['s1','s4','s5'].forEach(k=>{const e=$(k);if(e)e.style.display=k===id?'':'none'});
+  document.querySelectorAll('#cadTabs button').forEach(b=>b.classList.toggle('on',b.dataset.ct===id));
+}
+function pinCad(){return pinMestre||''}
+async function recarregarCat(){try{const r=await fetch('api/catalogo',{cache:'no-store'});const j=await r.json();const cl=cleanCat(j.itens||[]);if(cl.length){dirty=false;try{localStorage.setItem(KD,'')}catch(e){}applyRemote(cl,catHash(cl))}}catch(e){}}
 /* ---------- listas ---------- */
 const emptyRow=()=>({nome:'',re:'',cc:'',cargo:'',on:true});
 const padRows=(a,n=5)=>{while(a.length<n)a.push(emptyRow());return a};
@@ -783,6 +986,8 @@ function recalcAll(force){
 }
 function renderAgenda(){
   $('cLists').textContent=lists.length;
+  const tot=lists.reduce((a,l)=>a+(l.carga||0),0),np=lists.reduce((a,l)=>a+(l.pre?pessoasDe(l).length:0),0);
+  $('barSum').innerHTML=`<b>${lists.length}</b>${lists.length===1?'lista':'listas'} · ${tot?fmtNum(tot)+'h de treinamento':'sem carga definida'}${np?' · '+np+' participante'+(np>1?'s':''):''}`;
   $('agenda').innerHTML=lists.map((l,i)=>{
     const f=fim(l);return `<div class="ag"><span>${i+1}</span> ${esc(l.nome||'—')} · ${l.inicio&&f?l.inicio+'–'+f:'sem horário'}</div>`}).join('');
 }
@@ -1019,7 +1224,7 @@ async function makePdf(){return buildPdf(lists.map(L=>({modelo:modeloAtual(),val
 function msgReg(rg,base){
   if(!rg.total)return base;
   if(rg.ok===rg.total)return base+` ${rg.ok} lista(s) salva(s) em Presença física (cada uma com QR para a foto).`;
-  return base+' Atenção: '+(rg.total-rg.ok)+' lista(s) NÃO foram salvas no histórico (PIN não informado ou servidor indisponível) e saíram sem QR.';
+  return base+' Atenção: '+(rg.total-rg.ok)+' lista(s) NÃO foram salvas no histórico (servidor indisponível) e saíram sem QR.';
 }
 async function run(preview){
   const bad=lists.map((l,i)=>l.tid==null&&!l.nome?i:-1).filter(i=>i>=0);
@@ -1052,15 +1257,23 @@ async function run(preview){
 /* ---------- abas ---------- */
 let aba='gerar',tSess=null;
 let modo='digital';
+const PH={
+  gerar:['Dia a dia','Gerar listas','Monte as listas do dia, imprima em PDF ou abra para assinatura no celular.'],
+  cad:['Configurar','Cadastros','Treinamentos, instrutores e departamentos usados por todo o site. Qualquer pessoa edita; excluir vários itens de uma vez pede o PIN mestre.'],
+  digital:['Dia a dia','Presença digital','Listas abertas para assinar pelo celular, com link e QR code. Sem PIN: qualquer área acompanha.'],
+  fis:['Dia a dia','Presença física','Listas impressas aguardando a foto da folha assinada e a conferência. Sem PIN.'],
+  hist:['Restrito · com PIN','Histórico','Listas concluídas e encerradas, registros por pessoa, backup em PDF e planilha.'],
+  atu:['Restrito · PIN mestre','Atualização dos Excel','Envie as presenças confirmadas para os Excel de treinamentos obrigatórios.']};
+function setPH(t){const h=PH[t]||PH.gerar;$('phE').textContent=h[0];$('phT').textContent=h[1];$('phD').textContent=h[2];document.title=h[1]+' · Lista de Presença'}
 function showTab(t){
-  aba=t;const dg=(t==='digital'||t==='hist'||t==='fis');
+  aba=t;setPH(t);setTimeout(()=>{const b=document.querySelector('nav.tabs button.on');if(b&&window.innerWidth<960)b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})},0);const dg=(t==='digital'||t==='hist'||t==='fis');
   $('v-gerar').style.display=t==='gerar'?'':'none';$('bar').style.display=t==='gerar'?'':'none';
-  $('v-cad').style.display=t==='cad'?'':'none';$('v-atu').style.display=t==='atu'?'':'none';$('tabA').classList.toggle('on',t==='atu');if(t!=='atu')atuSair();else atuAbrir();
+  $('v-cad').style.display=t==='cad'?'':'none';$('v-atu').style.display=t==='atu'?'':'none';$('tabA').classList.toggle('on',t==='atu');if(t==='atu')atuAbrir();if(t==='cad')cadRender();
   $('v-digital').style.display=dg?'':'none';
   $('tabG').classList.toggle('on',t==='gerar');$('tabC').classList.toggle('on',t==='cad');$('tabD').classList.toggle('on',t==='digital');$('tabH').classList.toggle('on',t==='hist');$('tabF').classList.toggle('on',t==='fis');
   clearInterval(tSess);
   if(!dg){limparSessao();depEscolhida=''}
-  if(dg){modo=t;initDigital();tSess=setInterval(()=>{if(pin&&depAtual&&!document.hidden)(isH()?loadHist(true):loadSessions(true))},10000)}
+  if(dg){modo=t;initDigital();tSess=setInterval(()=>{if(!document.hidden&&(!precisaPin()||(pin&&depAtual)))(isH()?loadHist(true):loadSessions(true))},10000)}
   window.scrollTo({top:0});
 }
 const isH=()=>modo==='hist'||modo==='fis';
@@ -1072,13 +1285,17 @@ limparSessaoInicial=()=>{try{['pin-gestao','dep-gestao','mestre-gestao'].forEach
 function guardarSessao(){try{sessionStorage.setItem('pin-gestao',pin);sessionStorage.setItem('dep-gestao',depAtual);sessionStorage.setItem('mestre-gestao',mestre?'1':'')}catch(e){}}
 function limparSessao(){pin='';depAtual='';mestre=false;try{['pin-gestao','dep-gestao','mestre-gestao'].forEach(k=>sessionStorage.removeItem(k))}catch(e){}}
 class ErroGestao extends Error{constructor(st,msg){super(msg);this.st=st}}
-async function gestao(acao,extra){
-  let r,j={};
+// Presença digital e física: sem PIN (dep = departamento escolhido no topo). Histórico: PIN do departamento.
+const precisaPin=()=>modo==='hist';
+const depDaAba=()=>precisaPin()?depAtual:curDep;
+const pinPara=d=>pin&&(mestre||depAtual===d)?pin:'';
+async function gestao(acao,extra,dep){
+  let r,j={};const d=dep||depDaAba();
   try{
-    r=await fetch('api/gestao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,dep:depAtual,acao,...extra})});
+    r=await fetch('api/gestao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pinPara(d),dep:d,acao,...extra})});
     j=await r.json().catch(()=>({}));
   }catch(e){throw new ErroGestao(0,'Sem conexão com o servidor.')}
-  if(r.status===401)limparSessao();
+  if(r.status===401&&precisaPin())limparSessao();
   if(!r.ok)throw new ErroGestao(r.status,r.status===404&&!j.erro?'O servidor da presença digital não está disponível aqui.':(j.erro||'Falha ao falar com o servidor.'));
   return j;
 }
@@ -1120,18 +1337,31 @@ async function trocarPinDep(){
 }
 $('pinIn').addEventListener('keydown',e=>{if(e.key==='Enter')entrarPin()});
 function initDigital(){
-  const logado=!!pin&&!!depAtual,noPin=!logado&&!!depEscolhida;
+  const H=precisaPin();
+  const logado=H?(!!pin&&!!depAtual):!!curDep,noPin=H&&!logado&&!!depEscolhida;
   renderDepEsc();
-  $('depEsc').style.display=(!logado&&!depEscolhida)?'':'none';
+  $('depEsc').style.display=(H&&!logado&&!depEscolhida)?'':'none';
   $('gate').style.display=noPin?'':'none';
   $('painel').style.display=logado?'':'none';
-  $('sairBtn').style.display=(logado||depEscolhida)?'':'none';$('atuBtn').style.display=logado?'':'none';
+  $('sairBtn').style.display=H&&(logado||depEscolhida)?'':'none';$('atuBtn').style.display=logado?'':'none';
+  $('depbarH').style.display=H&&logado?'':'none';
   if(noPin)$('gateDep').textContent=depNome(depEscolhida);
-  $('tituloDig').textContent=modo==='hist'?'Histórico de listas':(modo==='fis'?'Presença física':'Presença digital');
+  $('tituloDig').textContent=modo==='hist'?'Listas registradas':(modo==='fis'?'Aguardando foto e conferência':'Listas abertas para assinatura');
+  $('subDig').textContent=H?'':'Departamento '+depNome(curDep)+' · troque no topo da página';
   $('blocoDig').style.display=isH()?'none':'';$('blocoHist').style.display=isH()?'':'none';
   const fis=modo==='fis';$('hvRow').style.display=fis?'none':'';$('hFilRow').style.display=fis?'none':'';$('hFisHint').style.display=fis?'':'none';$('hHistHint').style.display=fis?'none':'';if(fis)hVista('listas');
-  if(logado){$('depAtualNome').textContent=depNome(depAtual);isH()?loadHist():loadSessions()}
+  if(logado){$('depAtualNome').textContent=depNome(H?depAtual:curDep);isH()?loadHist():loadSessions()}
 }
+// contadores do menu (listas abertas e listas impressas aguardando foto) do departamento escolhido
+async function contar(){
+  if(!curDep||document.hidden)return;
+  try{
+    const [g,h]=await Promise.all([fetch('api/gestao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dep:curDep,acao:'listar'})}).then(r=>r.json()),fetch('api/historico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dep:curDep,acao:'listar'})}).then(r=>r.json())]);
+    const nd=(g.listas||[]).filter(x=>!x.meta.encerrada).length,nf=(h.listas||[]).filter(x=>x.tipo==='fisica'&&x.meta.status!=='concluida').length;
+    $('tabDn').textContent=nd||'';$('tabFn').textContent=nf||'';$('tabFn').style.display='';
+  }catch(e){}
+}
+setInterval(contar,60000);
 /* ---------- abrir lista digital a partir de uma lista ---------- */
 function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,data:$('data').value,turma:v.turma,local:v.local,horario:v.horario,carga:v.carga,instrutor:v.instrutor,extra:v.extra,conteudo:v.conteudo,modelo:modeloAtual()==='novo'?'novo':''}}
 async function openDigital(i){
@@ -1142,34 +1372,34 @@ async function openDigital(i){
   const ps=pessoasDe(L);
   if(!ps.length){toast('Preencha os participantes desta lista (nome e sobrenome).',1);return}
   if(ps.length>200){toast('O limite é de 200 participantes por lista digital.',1);return}
-  if(!await ensurePin(L.dep))return;
   const b=document.querySelector(`.list[data-i="${i}"] [data-f=btnDig]`);if(b)b.disabled=true;
   try{
     const meta=metaDeLista(L);
     if(L.sid){
-      try{await gestao('salvar',{id:L.sid,meta,participantes:ps});toast('Lista digital atualizada.')}
+      try{await gestao('salvar',{id:L.sid,meta,participantes:ps},L.dep);toast('Lista digital atualizada.')}
       catch(e){if(e.st===404){L.sid=null}else throw e}
     }
-    if(!L.sid){const j=await gestao('criar',{meta,participantes:ps});L.sid=j.id;toast('Lista digital aberta para assinatura!')}
+    if(!L.sid){const j=await gestao('criar',{meta,participantes:ps},L.dep);L.sid=j.id;toast('Lista digital aberta para assinatura!')}
     save();renderLists();showTab('digital');
-  }catch(e){toast(e.message,1);if(b)b.disabled=false;if(aba!=='digital')limparSessao()}
+  }catch(e){toast(e.message,1);if(b)b.disabled=false}
 }
 /* ---------- painel de presença digital ---------- */
 const linkSess=id=>new URL('assinar.html?s='+id,location.href).href;
 let abertas={};
 async function loadSessions(quieto){
-  if(!pin||!depAtual)return;
+  if(!curDep)return;
   try{
     const j=await gestao('listar');
     const box=$('sessBox');
     $('tabDn').textContent=j.listas.filter(x=>!x.meta.encerrada).length||'';
-    if(!j.listas.length){box.innerHTML='<p class="empty">Nenhuma lista digital ainda.</p>';return}
+    if(!j.listas.length){box.innerHTML='<div class="empty"><b>Nenhuma lista aberta em '+esc(depNome(curDep))+'.</b><br>Crie uma na aba Gerar listas: marque Pré-registrar, digite os nomes e clique em Abrir para assinatura digital.</div>';return}
     box.innerHTML=j.listas.map(s=>{
       const m=s.meta,pc=s.total?Math.round(s.assinaram/s.total*100):0;
       return `<div class="sess${m.encerrada?' enc':''}" data-id="${s.id}">
-        <h3>${esc(m.treinamento||'Treinamento')} ${m.encerrada?'<span class="tag">encerrada</span>':''}</h3>
-        <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local].filter(Boolean).map(esc).join(' · ')}</div>
-        <b>${s.assinaram} de ${s.total} assinaram</b><div class="prog"><i style="width:${pc}%"></i></div>
+        <div class="sesstop"><div><h3>${esc(m.treinamento||'Treinamento')} ${m.encerrada?'<span class="tag">encerrada</span>':''}</h3>
+        <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div></div>
+        <div class="pct"><b>${pc}%</b><span>${s.assinaram} de ${s.total}</span></div></div>
+        <div class="prog"><i style="width:${pc}%"></i></div>
         <div class="acts">
           <button class="small primary" onclick="window.open(linkSess('${s.id}'),'_blank')">Abrir para assinar (tablet)</button>
           <button class="small" onclick="mostrarQR('${s.id}')">QR code</button>
@@ -1177,7 +1407,7 @@ async function loadSessions(quieto){
           <button class="small" onclick="verPart('${s.id}')">Participantes</button>
           <button class="small" onclick="pdfSessao('${s.id}')">PDF assinado</button>
           <button class="small" onclick="encerrarSess('${s.id}',${!m.encerrada})">${m.encerrada?'Reabrir':'Encerrar'}</button>
-          <button class="small danger" onclick="excluirSess('${s.id}')">Excluir</button>
+          <button class="small danger" style="margin-left:auto" onclick="excluirSess('${s.id}')">Excluir</button>
         </div><div class="pl" data-pl style="display:none"></div></div>`}).join('');
     Object.keys(abertas).forEach(id=>{if(document.querySelector(`.sess[data-id="${id}"]`))verPart(id,true)});
   }catch(e){if(!quieto)toast(e.message,1);if(e.st===401)initDigital()}
@@ -1196,8 +1426,8 @@ async function zerarAss(id,pid){
   try{await gestao('zerar',{id,pid});await loadSessions(true);toast('Assinatura apagada.')}catch(e){toast(e.message,1)}
 }
 async function encerrarSess(id,v){
-  if(v&&!confirm('Encerrar esta lista? Ninguém mais conseguirá assinar (você pode reabrir depois).'))return;
-  try{await gestao('encerrar',{id,valor:v});await loadSessions(true)}catch(e){toast(e.message,1)}
+  if(v&&!confirm('Encerrar esta lista? Ninguém mais conseguirá assinar e ela vai para o Histórico (que pede PIN). Baixe o PDF assinado antes, se precisar.'))return;
+  try{await gestao('encerrar',{id,valor:v});await loadSessions(true);contar();if(v)toast('Lista encerrada. Ela agora fica no Histórico (com PIN). Baixe o PDF assinado lá quando precisar.')}catch(e){toast(e.message,1)}
 }
 async function excluirSess(id){
   if(!confirm('Excluir esta lista digital e TODAS as assinaturas dela? Baixe o PDF assinado antes. Não dá para desfazer.'))return;
@@ -1232,19 +1462,20 @@ async function pdfSessao(id){
 async function hist(acao,extra,dep){
   let r,j={};
   try{
-    r=await fetch('api/historico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,dep:dep||depAtual,acao,...extra})});
+    const d=dep||depDaAba();
+    r=await fetch('api/historico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pinPara(d),dep:d,acao,...extra})});
     j=await r.json().catch(()=>({}));
   }catch(e){throw new ErroGestao(0,'Sem conexão com o servidor.')}
-  if(r.status===401)limparSessao();
+  if(r.status===401&&precisaPin())limparSessao();
   if(!r.ok)throw new ErroGestao(r.status,r.status===404&&!j.erro?'O servidor do histórico não está disponível aqui.':(j.erro||'Falha ao falar com o servidor.'));
   return j;
 }
-// Ao pré-visualizar ou baixar: cada lista com participantes entra no histórico como "pendente" (pede o PIN do departamento) e ganha um QR para a foto.
+// Ao pré-visualizar ou baixar: cada lista com participantes entra no histórico como "pendente" (sem pedir PIN) e ganha um QR para a foto.
+// Ver, conferir e concluir essas listas (abas Presença física e Histórico) continua exigindo o PIN do departamento.
 async function registrarHist(){
   const alvo=lists.map((l,i)=>({l,i})).filter(x=>x.l.pre&&!x.l.sid&&pessoasDe(x.l).length);
   let ok=0,sem=0;
   for(const {l,i} of alvo){
-    if(!await ensurePin(l.dep)){sem++;continue}
     try{
       // Mudou treinamento, data, turma, horário, local ou participantes depois do último registro? Então é outra lista
       // (o papel impresso antes continua valendo com o QR antigo): cria um novo registro. Sem mudança, reaproveita o mesmo.
@@ -1259,7 +1490,7 @@ async function registrarHist(){
 let HIST=[],hFil={s:'todas',t:'todos'};
 function hFiltro(k,v,btn){hFil[k]=v;document.querySelectorAll(`[data-hf]`).forEach(b=>{if((k==='s'&&['todas','pendente','concluida'].includes(b.dataset.hf))||(k==='t'&&['todos','fisica','digital'].includes(b.dataset.hf)))b.classList.toggle('on',b.dataset.hf===v)});renderHist()}
 async function loadHist(quieto){
-  if(!pin||!depAtual)return;
+  if(precisaPin()?!(pin&&depAtual):!curDep)return;
   try{const j=await hist('listar');HIST=j.listas;renderHist();const n=HIST.filter(x=>x.tipo==='fisica'&&x.meta.status!=='concluida').length;$('tabFn').textContent=n?n:'';$('tabFn').style.display=n?'':'none'}
   catch(e){if(!quieto)toast(e.message,1);if(e.st===401)initDigital()}
 }
@@ -1668,11 +1899,14 @@ function mostrarQRFoto(id){
   $('qrT').textContent='Foto da lista: '+(h?h.firstChild.textContent.trim():'');$('qrL').textContent='Leia com o celular, tire a foto da lista assinada e envie.';$('qrbox').style.display='flex';
 }
 
-load();updateSync();syncRemote();syncInstr();syncDeps();
+load();setPH('gerar');updateSync();syncRemote();syncInstr();syncDeps();cadRender();setTimeout(contar,1500);
 
 /* ---------- Atualização dos Excel (PIN mestre) ---------- */
 var pinAtu='',atuListas=[],atuSel=null;
-const nn=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+var atuF='pend',atuT=0;
+function atuFiltro(f){atuF=f;$('atuFP').classList.toggle('on',f==='pend');$('atuFT').classList.toggle('on',f==='todas');atuRender()}
+setInterval(()=>{if(pinAtu&&Date.now()-atuT>20*60*1000){atuSair();toast('Área de atualização bloqueada por inatividade.')}},60000);
+document.addEventListener('click',e=>{if(pinAtu&&e.target.closest&&e.target.closest('#v-atu'))atuT=Date.now()});
 function atuAbrir(){if(!pinAtu){$('atuLock').style.display='';$('atuPan').style.display='none';$('atuRec').style.display=$('atuBlq').style.display='none';setTimeout(()=>{try{$('atuPinIn').focus()}catch(e){}},50)}}
 function atuSair(msg){pinAtu='';atuListas=[];atuSel=null;if(!$('atuLock'))return;$('atuLock').style.display='';$('atuPan').style.display='none';$('atuRec').style.display=$('atuBlq').style.display='none';$('atuPinIn').value='';$('atuForm').innerHTML='';if(msg===true)toast('Área bloqueada.')}
 async function atuApi(corpo){
@@ -1686,17 +1920,21 @@ async function atuApi(corpo){
 }
 async function atuLiberar(){
   const p=$('atuPinIn').value.trim();if(!p){$('atuLockMsg').textContent='Digite o PIN mestre.';return}
-  pinAtu=p;$('atuLockMsg').textContent='Verificando...';
+  pinAtu=p;atuT=Date.now();$('atuLockMsg').textContent='Verificando...';
   try{await atuCarregar(true);$('atuLock').style.display='none';$('atuPan').style.display='';$('atuRec').style.display=$('atuBlq').style.display='';$('atuLockMsg').textContent=''}
   catch(e){pinAtu='';$('atuLockMsg').textContent=e.message}
 }
 async function atuCarregar(primeira){
   const j=await atuApi({acao:'listar'});atuListas=j.listas||[];
-  $('atuEmail').innerHTML=j.email&&j.email.ok?'E-mail de envio configurado.':'<b>Envio por e-mail ainda não configurado no servidor</b> (faltam: '+esc((j.email&&j.email.faltando||[]).join(', '))+'). Enquanto isso, use <b>Ver lote</b> e envie o arquivo gerado por e-mail manualmente.';
+  const eok=j.email&&j.email.ok;$('atuEmail').className='status'+(eok?'':' warn');
+  $('atuEmail').innerHTML='<span class="d"></span>'+(eok?'<span>Envio automático ativo: cada envio vira um e-mail para o Power Automate, que lança as linhas no Excel em 1 a 3 minutos.</span>':'<span><b>Envio por e-mail ainda não configurado no servidor</b> (faltam: '+esc((j.email&&j.email.faltando||[]).join(', '))+'). Enquanto isso, use <b>Ver lote</b> e envie o arquivo por e-mail manualmente.</span>');
   atuRender();if(!primeira)toast('Lista atualizada.');
 }
 function atuRender(){
-  $('atuBody').innerHTML=atuListas.length?atuListas.map((l,i)=>`<tr><td>${esc(fmtDate(l.meta.data||''))}</td><td>${esc(l.meta.treinamento||'')}</td><td>${esc(l.depNome)}</td><td>${l.tipo==='digital'?'Digital':'Física'}</td><td>${l.presentes.length}</td><td>${l.enviado?`<span class="ok">Enviada em ${esc(new Date(l.enviado.em).toLocaleDateString('pt-BR'))} (${esc(l.enviado.tabela)})</span>`:'<span class="pend">Pendente</span>'}</td><td><button class="small ${l.enviado?'':'primary'}" onclick="atuRevisar(${i})">${l.enviado?'Ver':'Revisar e enviar'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">Nenhuma lista concluída ainda.</td></tr>';
+  const np=atuListas.filter(l=>!l.enviado).length;$('atuNP').textContent=np?'('+np+')':'';
+  const q=nn($('atuBusca')?$('atuBusca').value:'');
+  const vis=atuListas.map((l,i)=>[l,i]).filter(([l])=>(atuF==='todas'||!l.enviado)&&(!q||nn(l.meta.treinamento+' '+l.depNome).includes(q)));
+  $('atuBody').innerHTML=vis.length?vis.map(([l,i])=>`<tr><td>${esc(fmtDate(l.meta.data||''))}</td><td>${esc(l.meta.treinamento||'')}</td><td>${esc(l.depNome)}</td><td>${l.tipo==='digital'?'Digital':'Física'}</td><td>${l.presentes.length}</td><td>${l.enviado?`<span class="ok">Enviada em ${esc(new Date(l.enviado.em).toLocaleDateString('pt-BR'))} (${esc(l.enviado.tabela)})</span>`:'<span class="pend">Pendente</span>'}</td><td><button class="small ${l.enviado?'':'primary'}" onclick="atuRevisar(${i})">${l.enviado?'Ver':'Revisar e enviar'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">'+(atuListas.length?(atuF==='pend'?'Tudo enviado: nenhuma lista pendente.':'Nada encontrado.'):'Nenhuma lista concluída ainda.')+'</td></tr>';
 }
 function atuMemo(l,dest){try{return JSON.parse(localStorage.getItem('atu-extra')||'{}')[nn(l.meta.treinamento)+'|'+dest]||{}}catch(e){return{}}}
 function atuMemoSalvar(l,dest,o){try{const m=JSON.parse(localStorage.getItem('atu-extra')||'{}');m[nn(l.meta.treinamento)+'|'+dest]=o;localStorage.setItem('atu-extra',JSON.stringify(m))}catch(e){}}
@@ -1719,12 +1957,12 @@ function atuMontaForm(dest,cat){
       <label>Aba (tabela) no Excel<input type="text" id="atuTab" maxlength="60" value="${esc(tab||'')}" placeholder="ex.: LOTOTO"></label>
       <label>Nome do treinamento no Excel<input type="text" id="atuNome" maxlength="120" value="${esc(cat.nomeExcel||l.meta.treinamento||'')}"></label>
       <label>Validade (dias)<input type="text" id="atuVal" inputmode="numeric" maxlength="4" value="${cat.validade||''}" placeholder="365"></label>
-      <label>Carga horária (h)<input type="text" id="atuCarga" value="${esc(String(l.meta.carga||cat.carga||'').replace('.',','))}"></label>
+      <label>Carga horária (h)<input type="text" id="atuCarga" inputmode="decimal" value="${esc(String(l.meta.carga||cat.carga||'').replace(/\s*h\s*$/i,'').replace('.',','))}" placeholder="ex.: 0,5"></label>
       <label>Instrutor<input type="text" id="atuInstr" maxlength="80" value="${esc(l.meta.instrutor||'')}"></label>
       ${atuCampos(dest,mem)}
     </div>
     <div class="pp"><label style="font-weight:600"><input type="checkbox" id="atuTodos" checked onchange="document.querySelectorAll('#atuForm .pp input[data-n]').forEach(x=>x.checked=this.checked)"> Presentes (${l.presentes.length}) — desmarque quem não deve ser lançado (ex.: terceiro temporário)</label>${l.presentes.map(n=>`<label><input type="checkbox" data-n="${esc(n)}" checked> ${esc(n)}</label>`).join('')}</div>
-    <div class="add" style="margin-top:6px"><button onclick="atuEnviar(true)">Ver lote (teste)</button><button class="primary" onclick="atuEnviar(false)">Enviar para o Excel</button>${ja?'<label style="margin-left:8px"><input type="checkbox" id="atuRe"> enviar de novo</label>':''}<button class="small" onclick="$('atuForm').innerHTML=''">Fechar</button></div>
+    <div class="add" style="margin-top:6px"><button onclick="atuEnviar(true)">Ver lote (teste)</button><button class="primary" id="atuGo" onclick="atuEnviar(false)">Enviar para o Excel</button>${ja?'<label style="margin-left:8px"><input type="checkbox" id="atuRe"> enviar de novo</label>':''}<button class="small" onclick="$('atuForm').innerHTML=''">Fechar</button></div>
     <div id="atuOut"></div></div>`;
 }
 function atuCatSel(){const l=atuListas[atuSel];return catalog.find(t=>nn(t.nome)===nn(l.meta.treinamento))||{}}
@@ -1735,18 +1973,20 @@ async function atuEnviar(simular){
   if(excluir.length>=l.presentes.length){toast('Marque ao menos uma pessoa.',1);return}
   if(!simular&&!confirm('Enviar '+(l.presentes.length-excluir.length)+' pessoa(s) de "'+l.meta.treinamento+'" para o Excel de '+(dest==='terceiro'?'terceiros fixos':'colaboradores')+'?'))return;
   const corpo={acao:'enviar',id:l.id,destino:dest,tabela:$('atuTab').value.trim(),nomeExcel:$('atuNome').value.trim(),validade:$('atuVal').value.trim(),carga:$('atuCarga').value.trim(),instrutor:$('atuInstr').value.trim(),extra,excluir,simular,reenviar:!!($('atuRe')&&$('atuRe').checked)};
+  const bt=$('atuGo');if(!simular&&bt)bt.classList.add('busy');
   try{
     const j=await atuApi(corpo);
     if(simular){
       const txt=JSON.stringify(j.lote,null,1);
-      $('atuOut').innerHTML=`<p class="hint">Lote gerado (nada foi enviado). Para testar o fluxo à mão, baixe o arquivo e envie por e-mail com o assunto <b>[LISTA-PRESENCA] código ${esc(j.lote.loteId)}</b>.</p><pre>${esc(txt)}</pre><button class="small" onclick="atuBaixar()">Baixar lote (.json)</button>`;
+      $('atuOut').innerHTML=`<p class="hint">Lote gerado (nada foi enviado): ${j.lote.linhas.length} pessoa(s), aba ${esc(j.lote.linhas[0]?j.lote.linhas[0].tabela:'')}. Para enviar à mão, baixe o arquivo e mande por e-mail com o assunto <b>[LISTA-PRESENCA] código ${esc(j.lote.loteId)}</b>.</p><pre>${esc(txt)}</pre><button class="small" onclick="atuBaixar()">Baixar lote (.txt)</button>`;
       window._lote=txt;window._loteId=j.lote.loteId;return;
     }
-    atuMemoSalvar(l,dest,extra);toast('Enviado! O Power Automate atualiza o Excel em instantes.');
+    atuMemoSalvar(l,dest,extra);toast('Enviado! O Excel é atualizado em 1 a 3 minutos.');
     await atuCarregar(true);$('atuForm').innerHTML='';
-  }catch(e){toast(e.message,1);$('atuOut').innerHTML='<p class="hint" style="color:#a33">'+esc(e.message)+'</p>'}
+  }catch(e){toast(e.message,1);$('atuOut').innerHTML='<p class="hint" style="color:var(--err)">'+esc(e.message)+'</p>'}
+  if(bt)bt.classList.remove('busy');
 }
-function atuBaixar(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window._lote],{type:'application/json'}));a.download='lote_'+window._loteId+'.json';document.body.appendChild(a);a.click();a.remove()}
+function atuBaixar(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window._lote],{type:'text/plain'}));a.download='lote_'+window._loteId+'.txt';document.body.appendChild(a);a.click();a.remove()}
 </script>
 </body>
 </html>

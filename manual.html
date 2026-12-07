@@ -1,20 +1,21 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500&display=swap" rel="stylesheet">
 <title>Manual do Usuário · Lista de Presença</title>
 <style>
-:root{--flat:#fcf9f4;--crema:#f7eedc;--latte:#d3ba91;--mocha:#8c7454;--doppio:#3f3a31;--brand:#5a3028}
-*{box-sizing:border-box}body{margin:0;background:var(--flat);color:var(--doppio);font:15px/1.55 system-ui,Segoe UI,Arial,sans-serif}
-header{background:var(--brand);color:#fff;padding:18px 22px}header h1{margin:0;font-size:20px;letter-spacing:.3px}header small{opacity:.85}
-main{max-width:860px;margin:0 auto;padding:18px 16px 60px}
-h2{color:var(--brand);border-bottom:2px solid var(--latte);padding-bottom:4px;margin:30px 0 10px;font-size:18px}h3{margin:18px 0 4px;font-size:15px}
-nav.toc{background:var(--crema);border:1px solid var(--latte);border-radius:10px;padding:10px 16px}nav.toc a{color:var(--brand);text-decoration:none;display:block;padding:2px 0}
-.box{background:var(--crema);border-left:4px solid var(--mocha);padding:8px 12px;border-radius:6px;margin:10px 0}.warn{border-color:#a04830}
-code,kbd{background:#fff;border:1px solid var(--latte);border-radius:4px;padding:0 4px}
-table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid var(--latte);padding:5px 8px;text-align:left;vertical-align:top}th{background:var(--crema)}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}
-@media print{header,.bar,nav.toc{display:none}body{background:#fff}h2{break-after:avoid}}
+:root{--flat:#fcf9f4;--crema:#f7eedc;--latte:#d3ba91;--mocha:#8c7454;--doppio:#3f3a31;--err:#a04830;--line:#e6d8bf;--ink2:#6a5d4a;--h:"Alternate Gothic Pro No.3","Tw Cen MT Condensed",Oswald,"Roboto Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--flat);color:var(--doppio);font:15px/1.6 "Helvetica Neue",Arial,Helvetica,sans-serif}
+header{background:var(--doppio);color:var(--flat);padding:26px 28px}header h1{margin:0;font-family:var(--h);text-transform:uppercase;font-weight:500;font-size:34px;letter-spacing:.03em;line-height:1.05}header small{color:var(--latte);font-size:13px}
+main{max-width:880px;margin:0 auto;padding:22px 20px 70px}
+h2{font-family:var(--h);text-transform:uppercase;font-weight:500;letter-spacing:.03em;border-bottom:1px solid var(--latte);padding-bottom:6px;margin:36px 0 12px;font-size:26px}h3{margin:20px 0 4px;font-size:15.5px}
+nav.toc{background:var(--crema);border:1px solid var(--line);padding:14px 20px;columns:2;column-gap:28px}nav.toc b{display:block;column-span:all;margin-bottom:6px;font-variant:small-caps;letter-spacing:.05em}nav.toc a{color:var(--doppio);text-decoration:none;display:block;padding:3px 0;break-inside:avoid}nav.toc a:hover{text-decoration:underline}
+.box{background:var(--crema);border:1px solid var(--line);padding:10px 14px;margin:12px 0}.warn{border-color:var(--err);background:#f8e4dc}
+code,kbd{background:#fff;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}th{background:var(--crema);font-variant:small-caps;letter-spacing:.04em}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}button{background:var(--doppio);color:var(--flat);border:1px solid var(--doppio);border-radius:4px;padding:9px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}button+button{background:var(--flat);color:var(--doppio)}
+@media(max-width:640px){nav.toc{columns:1}header h1{font-size:26px}}
+@media print{.bar,nav.toc{display:none}body{background:#fff}header{background:#fff;color:#000;border-bottom:2px solid #000}header small{color:#333}h2{break-after:avoid}}
 </style></head><body>
-<header><h1>Manual do Usuário · Gerador de Lista de Presença</h1><small>Formulário FRM-01-032 · Keurig Dr Pepper | Coffee Operating Unit · SHE Piumhi</small></header>
+<header><h1>Manual do Usuário · Lista de Presença</h1><small>Formulário FRM-01-032 · Keurig Dr Pepper | Coffee Operating Unit · SHE Piumhi</small></header>
 <main>
 <div class="bar"><button onclick="window.print()">Imprimir ou salvar em PDF</button><button onclick="window.close();if(!window.closed)location.href='./'">Voltar ao site</button></div>
 <nav class="toc"><b>Neste manual</b>
@@ -27,7 +28,10 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid va
 <tr><td>Cadastros</td><td>Treinamentos, instrutores, departamentos e PINs.</td></tr>
 <tr><td>Presença digital</td><td>Lista para assinar no tablet ou celular, com PDF assinado.</td></tr>
 <tr><td>Presença física</td><td>Listas impressas que aguardam a foto da lista assinada.</td></tr>
-<tr><td>Histórico</td><td>Todas as listas, registros por pessoa, planilha e backup.</td></tr></table>
+<tr><td>Histórico</td><td>Todas as listas, registros por pessoa, planilha e backup.</td></tr>
+<tr><td>Atualização (SHE)</td><td>Envia as presenças confirmadas para os Excel de treinamentos (só com o PIN mestre).</td></tr></table>
+<p>As abas ficam no <b>menu lateral</b>: <b>Dia a dia</b> (Gerar listas, Presença digital, Presença física), <b>Configurar</b> (Cadastros) e <b>Restrito · com PIN</b> (Histórico e Atualização). No celular, o menu vira uma faixa no topo, que você arrasta para o lado.</p>
+<div class="box"><b>Departamento no topo da página</b>: escolha uma vez o departamento em que você está trabalhando. Ele vale para Gerar listas, Presença digital e Presença física. <b>Só o Histórico e a Atualização pedem PIN</b>; as outras abas ficam abertas para qualquer área (por exemplo, quem passa um treinamento em vídeo para outro setor).</div>
 <div class="box">Guarde o endereço do site nos favoritos. No tablet use <b>Adicionar à tela inicial</b>. Todos os textos saem em MAIÚSCULAS automaticamente.</div>
 
 <h2 id="s2">2. Gerar a lista impressa</h2>
@@ -45,22 +49,23 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid va
 <div class="box warn">Com o pré-registro marcado é obrigatório informar ao menos um participante, e cada um precisa de <b>nome e sobrenome</b>. Linhas incompletas ficam marcadas para corrigir.</div>
 <h3>Passo 4 · Gerar o PDF (barra fixa no rodapé)</h3>
 <ul><li><b>Limpar listas</b>: apaga o que foi digitado e esconde a pré-visualização.</li>
-<li><b>Pré-visualizar</b>: mostra o PDF na página. Se a lista tem participantes, ela é salva em Presença física (o site pede o PIN do departamento uma vez).</li>
+<li><b>Pré-visualizar</b>: mostra o PDF na página. Se a lista tem participantes, ela é salva em Presença física. Gerar, pré-visualizar e baixar <b>não pedem PIN</b>; o PIN só é pedido para entrar nas abas de presença, histórico, cadastros e atualização.</li>
 <li><b>Baixar PDF</b>: baixa todas as listas, uma por página (acima de 30 pessoas continua em outra folha).</li></ul>
 <p>Listas com participantes saem com um <b>QR code</b> exclusivo no canto inferior direito e <b>4 quadrados pretos nos cantos</b> (não cubra nem recorte). Imprima a <b>100%</b>, sem reduzir. O que você digitou fica salvo no navegador; em computador compartilhado, use <b>Limpar listas</b> ao terminar.</p>
 
 <h2 id="s3">3. Cadastros</h2>
-<ul><li><b>Treinamentos</b>: clique no nome, na carga, no departamento ou no <b>conteúdo do treinamento</b> da linha para editar (o conteúdo aparece sozinho na lista do modelo novo); X exclui. Para incluir: nome, carga em horas, departamento e <b>+ Adicionar</b>. As mudanças são publicadas sozinhas para todos; <b>Publicar para todos</b> força na hora.</li>
-<li><b>Desfazer última publicação</b> volta ao cadastro anterior. <b>Exportar</b> baixa um arquivo de segurança (.json) e <b>Importar</b> carrega um arquivo exportado.</li>
+<ul><li><b>Sem PIN</b>: qualquer pessoa edita os cadastros. A aba tem três partes: <b>Treinamentos</b>, <b>Instrutores</b> e <b>Departamentos e PINs</b>. Use a busca para achar um item e marque <b>Mostrar campos do Excel</b> só quando for preencher a validade e as abas da atualização. Por segurança, excluir <b>mais de 3 itens de uma vez</b> ou <b>desfazer uma publicação</b> exige o PIN mestre (libere o quadro Departamentos e PINs). O servidor guarda as 10 últimas versões.</li>
+<li><b>Treinamentos</b>: clique no nome, na carga, no departamento ou no <b>conteúdo do treinamento</b> da linha para editar (o conteúdo aparece sozinho na lista do modelo novo); X exclui. Para incluir: nome, carga em horas, departamento e <b>+ Adicionar</b>. As mudanças são publicadas sozinhas para todos; <b>Publicar para todos</b> força na hora.</li>
+<li><b>Desfazer última publicação</b> (só PIN mestre) volta ao cadastro anterior. <b>Exportar</b> baixa um arquivo de segurança (.json) e <b>Importar</b> carrega um arquivo exportado.</li>
 <li>Coluna <b>Excel (atualização)</b>: validade em dias, aba do Excel (colaboradores e terceiros fixos) e nome do treinamento no Excel, quando for diferente. É o que a aba Atualização usa para montar o envio.</li>
 <li><b>Instrutores</b>: mesmo funcionamento (nome completo, departamento, <b>+ Adicionar</b>, X para remover).</li>
-<li><b>Departamentos e PINs</b> (só responsável de SHE): quadro protegido pelo PIN mestre. Digite o PIN mestre e clique em <b>Liberar</b>; crie departamentos, defina ou remova PINs e use <b>Bloquear</b> ao terminar.</li></ul>
+<li><b>Departamentos e PINs</b> (só responsável de SHE): quadro protegido pelo PIN mestre. O PIN de cada departamento abre o <b>Histórico</b> dele. Digite o PIN mestre e clique em <b>Liberar</b>; crie departamentos, defina ou remova PINs e use <b>Bloquear</b> ao terminar.</li></ul>
 <div class="box warn">Esqueceu o PIN do departamento? Peça ao responsável de SHE para definir um novo. Não existe recuperar senha.</div>
 
 <h2 id="s4">4. Presença digital</h2>
 <p>Ninguém usa papel: cada pessoa toca no próprio nome e assina na tela; o organizador vê quantos assinaram ao vivo.</p>
-<ol><li>Na aba <b>Gerar listas</b>, preencha a lista com participantes e clique em <b>Abrir para assinatura digital</b> (PIN do departamento).</li>
-<li>A aba <b>Presença digital</b> abre com a lista. Para entrar direto: escolha o departamento e digite o PIN (8 erros seguidos bloqueiam por 10 minutos).</li>
+<ol><li>Na aba <b>Gerar listas</b>, preencha a lista com participantes e clique em <b>Abrir para assinatura digital</b> (sem PIN).</li>
+<li>A aba <b>Presença digital</b> abre com as listas do departamento escolhido no topo da página, sem PIN.</li>
 <li>Se mudar os nomes, use <b>Atualizar lista digital</b>; quem já assinou mantém a assinatura. Limite: 200 participantes.</li></ol>
 <table><tr><th>Botão do cartão</th><th>O que faz</th></tr>
 <tr><td>Abrir para assinar (tablet)</td><td>Abre a tela de assinatura; deixe o tablet nela para passar de pessoa em pessoa.</td></tr>
@@ -69,8 +74,8 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid va
 <tr><td>Participantes</td><td>Mostra quem assinou e a imagem; permite apagar uma assinatura errada.</td></tr>
 <tr><td>PDF assinado</td><td>Baixa o FRM-01-032 com as assinaturas desenhadas.</td></tr>
 <tr><td>Encerrar / Reabrir</td><td>Impede ou permite novas assinaturas.</td></tr>
-<tr><td>Excluir</td><td>Apaga a lista e as assinaturas. Baixe o PDF antes; não dá para desfazer.</td></tr></table>
-<p>Botões do painel: <b>Atualizar</b>, <b>Trocar departamento</b> e <b>Alterar PIN deste departamento</b>. Ao sair da aba, o acesso se encerra e o PIN é pedido de novo.</p>
+<tr><td>Excluir</td><td>Apaga a lista e as assinaturas. Baixe o PDF antes; não dá para desfazer. Lista já <b>encerrada</b> (ou física <b>concluída</b>) faz parte do histórico: só o PIN mestre exclui.</td></tr></table>
+<p>Para ver listas de outro departamento, troque o departamento no topo da página. Ao <b>encerrar</b> uma lista ela sai da Presença digital e passa para o <b>Histórico</b> (com PIN). No Histórico há o botão <b>Alterar PIN deste departamento</b>.</p>
 
 <h2 id="s5">5. Como o participante assina</h2>
 <ol><li>Busque o seu nome (comece a digitar) e toque nele. Quem já assinou aparece apagado com "assinou".</li>
@@ -79,7 +84,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid va
 <p>Seu nome não está na lista? Toque em <b>Meu nome não está na lista</b>, digite nome e sobrenome e continue. Ele entra como "incluído na hora". Enquanto você assina, seu nome fica reservado por 2 minutos.</p>
 
 <h2 id="s6">6. Presença física: QR, foto e conferência</h2>
-<p>Para a lista impressa entrar no sistema: marque <b>Pré-registrar os participantes</b>, digite os nomes e clique em <b>Pré-visualizar</b> ou <b>Baixar PDF</b> informando o PIN do departamento. A lista fica <b>Pendente</b> na aba <b>Presença física</b>. Qualquer mudança em treinamento, data ou pessoas cria uma nova lista pendente; use <b>Excluir</b> nas que não for usar.</p>
+<p>Para a lista impressa entrar no sistema: marque <b>Pré-registrar os participantes</b>, digite os nomes e clique em <b>Pré-visualizar</b> ou <b>Baixar PDF</b> (sem PIN). A lista fica <b>Pendente</b> na aba <b>Presença física</b>. Qualquer mudança em treinamento, data ou pessoas cria uma nova lista pendente; use <b>Excluir</b> nas que não for usar.</p>
 <h3>Enviar a foto da lista assinada</h3>
 <ul><li><b>Pelo celular</b>: leia o QR impresso na própria lista (20 a 30 cm, boa luz) e tire a foto. No computador: <b>Foto pelo celular (QR)</b> no cartão da lista.</li>
 <li><b>Neste aparelho</b>: <b>Anexar foto neste aparelho</b>. Fotografe de cima, folha inteira, reta e sem sombra. Pode enviar de novo enquanto estiver pendente.</li></ul>
@@ -101,13 +106,14 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid va
 <ul><li>Aba <b>Atualização</b>: abre só com o <b>PIN mestre</b>. Mostra as listas <b>concluídas</b> (física com foto conferida ou digital encerrada) de todos os departamentos e se já foram enviadas.</li>
 <li>Em <b>Revisar e enviar</b>, confira o destino (<b>colaboradores</b> ou <b>terceiros fixos</b>), a aba do Excel, o nome do treinamento, a validade em dias, a carga e os campos do Excel. Desmarque quem não deve ser lançado (por exemplo, terceiro temporário). Esses dados vêm do cadastro do treinamento (coluna <b>Excel (atualização)</b> em Cadastros) e você pode ajustar na hora.</li>
 <li><b>Ver lote (teste)</b> mostra o que seria enviado, sem enviar. <b>Enviar para o Excel</b> manda um e-mail com o lote; o Power Automate acrescenta as linhas. Nunca apaga nem troca linha: quem já tinha o treinamento fica como <b>RECICLADO</b> (histórico) e o novo entra como <b>APROVADO</b>.</li>
-<li>O nome precisa ser igual ao do cadastro do Excel. O que não bater volta como pendência no e-mail de resultado. Linhas repetidas (mesma pessoa e mesma data) são ignoradas.</li></ul>
+<li>O nome precisa ser igual ao do cadastro do Excel. O que não bater, ou quem estiver como <b>DESLIGADO</b> no cadastro, volta como pendência no e-mail de resultado. Linhas repetidas (mesma pessoa e mesma data) são ignoradas.</li>
+<li>A carga horária pode ser digitada como <b>0,5</b> ou <b>0,5H</b>. A lista mostra por padrão só as <b>pendentes</b>; use <b>Todas</b> para ver as já enviadas. A área se bloqueia sozinha após 20 minutos sem uso.</li></ul>
 <div class="box warn">Antes de usar com dados reais, a integração precisa ser homologada pela TI e pelo Jurídico. Os testes usam planilhas e nomes fictícios.</div>
 
 <h2 id="s8">8. Problemas comuns</h2>
 <table><tr><th>Situação</th><th>O que fazer</th></tr>
 <tr><td>O PDF não sai com o pré-registro marcado</td><td>Digite ao menos um participante com nome e sobrenome, ou desmarque o pré-registro.</td></tr>
-<tr><td>A lista não aparece em Presença física/Histórico</td><td>Precisa de pré-registro marcado, ao menos um participante e o PIN do departamento ao pré-visualizar ou baixar. Gere de novo informando o PIN.</td></tr>
+<tr><td>A lista não aparece em Presença física</td><td>Precisa de pré-registro marcado e ao menos um participante com nome e sobrenome. Confira se o departamento escolhido no topo é o da lista. Listas concluídas saem da Presença física e ficam no Histórico (com PIN).</td></tr>
 <tr><td>"Selecione o treinamento"</td><td>Escolha o treinamento em cada lista.</td></tr>
 <tr><td>Treinamento ou instrutor não aparece</td><td>Confira o departamento; se não existir, cadastre em Cadastros.</td></tr>
 <tr><td>"PIN incorreto"</td><td>Digite de novo. Após 8 erros trava por 10 minutos; esqueceu, peça ao responsável de SHE.</td></tr>
