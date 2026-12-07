@@ -192,6 +192,10 @@ table.pg tr.nf td input[data-c=nome]{background:#fff3d6}
 .she{border:1px solid var(--line);background:var(--crema);padding:10px 12px;margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .she select{width:auto;min-width:150px}
 .she .hint{margin:0;flex-basis:100%}
+.seg{display:inline-flex;border:1px solid var(--doppio)}
+.seg button{border:0;background:var(--flat);color:var(--doppio);padding:9px 22px;font-size:14px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--doppio)}
+.seg button.on{background:var(--doppio);color:var(--flat)}
 .pgt{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .list input:not([type=checkbox]):not([type=time]),.list textarea,.list select,#turma,#local,#catBody input,#catBody textarea,#instBody input,#newName,#newInst{text-transform:uppercase}
 .list select{text-transform:none}
@@ -395,11 +399,11 @@ table.noxl .xcol{display:none}
   <div class="sh"><span class="num">1</span><h2>Quem entra na lista</h2></div>
   <p class="hint" style="margin:0 0 12px" id="sheInfoTop"></p>
   <div class="grid">
+    <div class="full"><label>Lista de quem?</label><div class="seg" role="group" aria-label="Colaboradores ou terceiros"><button type="button" id="sheTC" class="on" onclick="sheTipoSet('C')">Colaboradores</button><button type="button" id="sheTT" onclick="sheTipoSet('T')">Terceiros</button></div><input type="hidden" id="sheTipo" value="C"></div>
     <div class="full"><label>Treinamento</label><select id="sheTid" onchange="sheBuscar()"></select></div>
     <div><label>Situação</label><div class="pgt" style="margin:0"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sheV" checked onchange="sheBuscar()" style="width:auto;margin:0"> Vencidos</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sheP" checked onchange="sheBuscar()" style="width:auto;margin:0"> Pendentes</label></div></div>
     <div><label>Também quem vence em</label><select id="sheDias" onchange="sheBuscar()"><option value="0">— ninguém a vencer —</option><option value="7" selected>até 7 dias</option><option value="15">até 15 dias</option><option value="30">até 30 dias (1 mês)</option><option value="60">até 60 dias</option></select></div>
-    <div><label>Colaboradores / terceiros</label><select id="sheTipo" onchange="sheBuscar()"><option value="">Todos</option><option value="C">Só colaboradores</option><option value="T">Só terceiros</option></select></div>
-    <div><label>Área ou empresa</label><select id="sheArea" onchange="sheBuscar()"></select></div>
+    <div><label id="sheAreaLb">Área</label><select id="sheArea" onchange="sheBuscar()"></select></div>
     <div class="full"><label>Buscar nome</label><input id="sheQ" oninput="sheBuscar()" placeholder="Digite parte do nome" autocomplete="off"></div>
   </div>
 </section>
@@ -829,28 +833,29 @@ async function carregarShe(){
   try{
     const [col,ter]=await Promise.all([sheBaixa(SHE_URL),sheBaixa(SHE_URL_T)]);
     if(!col.length&&!ter.length)throw 0;
-    const pessoas=new Map(),areas=new Set();let nT=0,atual='';
+    const pessoas=new Map(),areas=new Set(),aC=new Set(),aT=new Set();let nT=0,atual='';
     const add=(a,terc)=>a.forEach(x=>{
-      const nm=x.COLABORADOR_EXIBICAO;if(!nm)return;const k=sheN(nm);let p=pessoas.get(k);
+      const nm=x.COLABORADOR_EXIBICAO;if(!nm)return;const k=(terc?'T|':'C|')+sheN(nm);let p=pessoas.get(k);
       const ar=normNome(terc?x.EMPRESA:x.AREA);
-      if(!p){p={nome:normNome(nm),cargo:normNome(x.CARGO),area:ar,terc:!!terc,trs:[]};pessoas.set(k,p);if(terc)nT++;if(ar)areas.add(ar)}
+      if(!p){p={nome:normNome(nm),cargo:normNome(x.CARGO),area:ar,terc:!!terc,trs:[]};pessoas.set(k,p);if(terc)nT++;if(ar){areas.add(ar);(terc?aT:aC).add(ar)}}
       if(!atual&&x.ULTIMA_ATUALIZACAO_FORMATADA)atual=String(x.ULTIMA_ATUALIZACAO_FORMATADA);
       if(!x.TREINAMENTO)return;
       p.trs.push({t:sheN(x.TREINAMENTO),st:sheSt(terc?x.TREINAMENTO_STATUS:x.STATUS),dias:parseInt(terc?x.TREINAMENTO_DIAS_PARA_VENCER:x.DIAS_PARA_VENCER,10),venc:String((terc?x.TREINAMENTO_VENCE_EM:x.VENCE_EM)||'')});
     });
     add(col,false);add(ter,true);
-    SHE={pessoas,areas:[...areas].sort(),atual,nT,falhou:(!col.length||!ter.length)};
+    SHE={pessoas,areas:[...areas].sort(),areasC:[...aC].sort(),areasT:[...aT].sort(),atual,nT,falhou:(!col.length||!ter.length)};
     let dl=document.getElementById('shePessoas');
     if(!dl){dl=document.createElement('datalist');dl.id='shePessoas';document.body.appendChild(dl)}
-    dl.innerHTML=[...pessoas.values()].map(p=>p.nome).sort((x,y)=>x.localeCompare(y,'pt-BR')).map(n=>`<option value="${esc(n)}">`).join('');
+    dl.innerHTML=[...new Set([...pessoas.values()].map(p=>p.nome))].sort((x,y)=>x.localeCompare(y,'pt-BR')).map(n=>`<option value="${esc(n)}">`).join('');
     document.querySelectorAll('.list').forEach((d,i)=>{const l=lists[i];if(l&&l.pre)renderGrid(i)});
     if(typeof shePreencher==='function'){shePreencher();if(aba==='she')sheBuscar()}
   }catch(e){SHE=null}
 }
 function sheInfo(){return SHE?`Cadastro SHECard carregado: <b>${SHE.pessoas.size-SHE.nT}</b> colaboradores e <b>${SHE.nT}</b> terceiros${SHE.atual?' · atualizado em '+esc(SHE.atual):''}${SHE.falhou?' · <b>atenção:</b> uma das bases não carregou':''}.`:'Cadastro SHECard indisponível agora (sem internet ou ainda carregando).'}
-const naoAchado=p=>!!SHE&&p.on!==false&&nomeOk(p.nome)&&!SHE.pessoas.has(sheN(p.nome));
+const sheAchar=n=>SHE?(SHE.pessoas.get('C|'+sheN(n))||SHE.pessoas.get('T|'+sheN(n))):null;
+const naoAchado=p=>!!SHE&&p.on!==false&&nomeOk(p.nome)&&!sheAchar(p.nome);
 function sheCasar(p){ // nome igual ao do cadastro (ignora acento e caixa): usa o nome oficial e completa o cargo
-  if(!SHE)return false;const h=SHE.pessoas.get(sheN(p.nome));if(!h)return false;
+  if(!SHE)return false;const h=sheAchar(p.nome);if(!h)return false;
   p.nome=h.nome;if(!String(p.cargo||'').trim())p.cargo=h.cargo;return true;
 }
 function sheTreino(nomeCat){
@@ -862,9 +867,10 @@ let sheSel=new Set(),sheRows=[];
 function shePreencher(){ // opções da aba Pendências SHECard
   const t=$('sheTid');if(!t)return;const v=t.value;
   t.innerHTML='<option value="">— Selecione o treinamento —</option>'+catalog.filter(x=>x.dep===curDep||String(x.id)===v).map(x=>`<option value="${x.id}"${String(x.id)===v?' selected':''}>${esc(x.nome)}</option>`).join('');
-  const a=$('sheArea'),av=a.value;a.innerHTML='<option value="">Todas as áreas e empresas</option>'+(SHE?SHE.areas.map(x=>`<option>${esc(x)}</option>`).join(''):'');a.value=av;
+  const tp=$('sheTipo').value,a=$('sheArea'),av=a.value,lst=SHE?(tp==='T'?SHE.areasT:SHE.areasC):[];$('sheAreaLb').textContent=tp==='T'?'Empresa':'Área';a.innerHTML=`<option value="">${tp==='T'?'Todas as empresas':'Todas as áreas'}</option>`+lst.map(x=>`<option>${esc(x)}</option>`).join('');a.value=lst.includes(av)?av:'';$('sheTC').classList.toggle('on',tp!=='T');$('sheTT').classList.toggle('on',tp==='T');
   $('sheInfoTop').innerHTML=sheInfo();
 }
+function sheTipoSet(v){$('sheTipo').value=v;$('sheArea').value='';shePreencher();sheBuscar()}
 function sheBuscar(reset){
   const box=$('sheRes');if(!SHE){box.innerHTML='<p class="empty">O cadastro SHECard não carregou. Confira a internet e recarregue a página.</p>';$('sheCount').textContent='';return}
   const t=catalog.find(x=>String(x.id)===$('sheTid').value);
@@ -872,7 +878,7 @@ function sheBuscar(reset){
   const casa=sheTreino(t.nome),dias=parseInt($('sheDias').value,10),area=$('sheArea').value,tp=$('sheTipo').value,q=sheN($('sheQ').value),wV=$('sheV').checked,wP=$('sheP').checked;
   sheRows=[];
   SHE.pessoas.forEach(h=>{
-    if((area&&h.area!==area)||(tp==='C'&&h.terc)||(tp==='T'&&!h.terc)||(q&&!sheN(h.nome).includes(q)))return;
+    if((area&&h.area!==area)||(tp!=='T'&&h.terc)||(tp==='T'&&!h.terc)||(q&&!sheN(h.nome).includes(q)))return;
     const x=h.trs.find(y=>casa(y.t));if(!x)return;
     const ok=(wV&&x.st==='VENCIDO')||(wP&&x.st==='PENDENTE')||(dias>0&&x.st==='NO PRAZO'&&x.dias>=0&&x.dias<=dias);
     if(ok)sheRows.push({nome:h.nome,cargo:h.cargo,area:h.area,terc:h.terc,st:x.st,dias:x.dias,venc:x.venc});
