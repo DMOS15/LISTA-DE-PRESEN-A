@@ -21,7 +21,7 @@ const PROVAS = {
     titulo: 'Avaliação de Meio Ambiente',
     minimo: 70,
     perguntas: [
-      { q: 'Nos indicadores ambientais, como o consumo de água é medido?', o: ['Em litros por colaborador', 'Em m³ por tonelada produzida', 'Em GJ por tonelada produzida', 'Em tCO2e por mês'], c: 1 },
+      { q: 'Cuidar do meio ambiente protege quem?', o: ['Somente a equipe de SHE', 'Apenas a empresa', 'As pessoas, a comunidade e o nosso negócio', 'Só os órgãos de fiscalização'], c: 2 },
       { q: 'Na coleta seletiva, a lixeira azul é para:', o: ['Plástico', 'Vidro', 'Papel e papelão', 'Metal'], c: 2 },
       { q: 'Um pano sujo de óleo deve ir para qual lixeira?', o: ['Laranja (resíduo perigoso)', 'Cinza (lixo comum)', 'Vermelha (plástico)', 'Azul (papel)'], c: 0 },
       { q: 'Papel molhado e guardanapos usados vão para:', o: ['Azul (papel e papelão)', 'Cinza (lixo comum)', 'Laranja (resíduo perigoso)', 'Verde (vidro)'], c: 1 },
