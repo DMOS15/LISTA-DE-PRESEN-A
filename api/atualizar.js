@@ -10,7 +10,7 @@ const M = require('./_mail');
 const depDe = m => (m && m.dep) || 'xi';
 const ENV = ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'ATU_DESTINO', 'ATU_CODIGO'];
 const faltando = () => ENV.filter(k => !process.env[k]);
-const TAB_CAD = { colaborador: process.env.ATU_TAB_CADASTRO_COLAB || 'CADASTRO', terceiro: process.env.ATU_TAB_CADASTRO_TERC || 'Tab.Terceiros' };
+const TAB_CAD = { colaborador: process.env.ATU_TAB_CADASTRO_COLAB || 'CADASTRO', terceiro: process.env.ATU_TAB_CADASTRO_TERC || 'Tab Terceiros' };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const normNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 const ENVIADOS = 'atu:enviados';
