@@ -52,7 +52,7 @@ async function registrar(req, res, b) {
   }
   const agora = Date.now();
   if (hid && atual) {
-    await L.pipe([['SET', `hist:${hid}`, JSON.stringify({ ...atual, ...meta, qtd: ps.length, atualizada: agora })], ['DEL', `hist:${hid}:pt`], ['HSET', `hist:${hid}:pt`, ...ps.flat()]]);
+    await L.pipe([['SET', `hist:${hid}`, JSON.stringify({ ...atual, ...meta, gerador: atual.gerador || meta.gerador, qtd: ps.length, atualizada: agora })], ['DEL', `hist:${hid}:pt`], ['HSET', `hist:${hid}:pt`, ...ps.flat()]]);
     return L.enviar(res, 200, { ok: true, id: hid, atualizada: true });
   }
   hid = L.novoId();

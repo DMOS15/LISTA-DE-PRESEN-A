@@ -312,7 +312,7 @@ td.pin{width:300px}td.pin .pinbox{margin:0;flex-wrap:nowrap}td.pin input{border:
 .reg{width:100%;border-collapse:collapse}
 .sit-P{color:var(--doppio);font-weight:700}.sit-A{color:var(--err);font-weight:700}
 
-#sessBox{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px}#sessBox .sess{margin:0}#sessBox .empty{grid-column:1/-1}
+#sessBox{display:block}#sessBox .sess{margin:0}#sessBox .empty{grid-column:1/-1}
 .sesstop{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
 .pct{text-align:right;flex:none}.pct b{display:block;font-family:var(--h);font-weight:500;font-size:34px;line-height:1}.pct span{font-size:12px;color:var(--ink2)}
 .sess .pl{grid-column:1/-1}
@@ -410,6 +410,18 @@ table.noxl .xcol{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{aside.side,header.top,.bar,#toast{display:none}.shell{display:block}}
 
+
+/* quem gerou + agrupamento por pessoa e dia */
+#nomeBox{position:fixed;inset:0;background:rgba(63,58,49,.65);z-index:300;display:none;align-items:center;justify-content:center;padding:16px}
+#nomeBox .in{background:var(--flat);border:1px solid var(--latte);padding:26px;max-width:440px;width:100%}
+#nomeBox h2{margin:0 0 6px}#nomeBox p{margin:0 0 14px;color:var(--ink2);font-size:14px}#nomeBox input{width:100%;margin-bottom:10px;text-transform:uppercase}
+.chip.eu{cursor:pointer}.chip.eu:hover{background:var(--latte)}
+.gp{border:1px solid var(--line);margin:0 0 12px;background:var(--flat)}.gp>summary{cursor:pointer;padding:12px 14px;font-weight:700;display:flex;align-items:center;gap:8px;list-style:none;background:var(--crema)}
+.gp>summary::-webkit-details-marker{display:none}.gp>summary::before{content:"▸";transition:transform .15s}.gp[open]>summary::before{transform:rotate(90deg)}
+.gp>summary .n{margin-left:auto;font-weight:600;font-size:12px;color:var(--mocha)}
+.gd{margin:10px 12px;border:1px solid var(--line)}.gd>summary{cursor:pointer;padding:9px 12px;font-weight:600;display:flex;gap:8px;list-style:none}.gd>summary::-webkit-details-marker{display:none}.gd>summary::before{content:"▸"}.gd[open]>summary::before{content:"▾"}
+.gd>summary .n{margin-left:auto;font-size:12px;color:var(--mocha)}
+.gd .gl{padding:4px 12px 12px;display:grid;gap:14px}
 </style>
 <link rel="icon" href="lista-presenca.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="lista-presenca-256.png?v=2" type="image/png" sizes="256x256">
@@ -421,7 +433,7 @@ table.noxl .xcol{display:none}
   <img id="logo" alt="Keurig Dr Pepper — Coffee Operating Unit">
   <div class="t"><h1>Lista de Presença</h1><p>Registro de Treinamento · FRM-01-032 · Piumhi</p></div>
   <div class="depsw" title="Departamento em que você está trabalhando: vale para Gerar listas, Presença digital e Presença física"><label for="depSel">Departamento</label><select id="depSel"></select></div>
-  <div class="chips"><span class="chip"><b id="cLists">0</b> listas</span><span class="chip"><b id="cDate">—</b></span><span class="chip"><b id="cTrain">0</b> treinamentos</span><span class="chip"><b id="cInstr">0</b> instrutores</span></div>
+  <div class="chips"><span class="chip"><b id="cLists">0</b> listas</span><span class="chip eu" id="chipEu" title="Trocar de pessoa" onclick="nomeAbrir()">Quem gera: <b id="euNome">—</b></span><span class="chip"><b id="cDate">—</b></span><span class="chip"><b id="cTrain">0</b> treinamentos</span><span class="chip"><b id="cInstr">0</b> instrutores</span></div>
 </header>
 <div class="shell">
 <aside class="side" aria-label="Menu">
@@ -689,6 +701,7 @@ table.noxl .xcol{display:none}
   <button onclick="run(true)">Pré-visualizar</button>
   <button class="primary" id="dl" onclick="run(false)">Baixar PDF</button>
 </div>
+<div id="nomeBox"><div class="in"><h2>Bem-vindo à Lista de Presença</h2><p>Qual é o seu nome? Ele fica registrado nas listas que você gerar, só para sabermos quem criou cada uma.</p><input id="nomeIn" maxlength="60" autocomplete="name" placeholder="Nome e sobrenome" onkeydown="if(event.key==='Enter')nomeSalvar()"><button class="primary" onclick="nomeSalvar()">Entrar</button><p class="hint" id="nomeMsg" style="margin:10px 0 0"></p></div></div>
 <div id="toast"></div>
 
 <script src="pdf-lib.min.js"></script>
@@ -1894,8 +1907,29 @@ async function contar(){
   }catch(e){}
 }
 setInterval(contar,60000);
+
+/* ---------- quem está gerando as listas ---------- */
+function quemSou(){try{return (localStorage.getItem('gerador')||'').toUpperCase()}catch(e){return ''}}
+function nomeAbrir(){$('nomeIn').value=quemSou();$('nomeMsg').textContent='';$('nomeBox').style.display='flex';setTimeout(()=>$('nomeIn').focus(),50)}
+function nomeSalvar(){
+  const v=$('nomeIn').value.replace(/\s+/g,' ').trim().toUpperCase();
+  if(v.split(' ').filter(Boolean).length<2||v.length<5){$('nomeMsg').textContent='Digite nome e sobrenome.';return}
+  try{localStorage.setItem('gerador',v)}catch(e){}
+  $('nomeBox').style.display='none';nomeMostrar();toast('Olá, '+v.split(' ')[0]+'!');
+  if(typeof initDigital==='function'&&(modo==='fis'||modo==='dig'))try{initDigital()}catch(e){}
+}
+function nomeMostrar(){$('euNome').textContent=quemSou()?quemSou().split(' ')[0]:'—'}
+nomeMostrar();if(!quemSou())nomeAbrir();
+// agrupa: pessoa -> dia -> listas (cada item: {g:gerador, d:data, h:html})
+function agruparHtml(itens,aberto){
+  const por={};itens.forEach(x=>{const g=x.g||'SEM IDENTIFICAÇÃO';(por[g]=por[g]||{})[x.d||'']=(por[g][x.d||'']||[]).concat(x.h)});
+  const eu=quemSou();
+  return Object.keys(por).sort((a,b)=>(b===eu)-(a===eu)||a.localeCompare(b,'pt-BR')).map(g=>{
+    const dias=Object.keys(por[g]).sort().reverse(),tot=dias.reduce((n,d)=>n+por[g][d].length,0);
+    return `<details class="gp"${g===eu||Object.keys(por).length===1?' open':''}><summary>${esc(g)}<span class="n">${tot} lista(s)</span></summary>`+dias.map((d,k)=>`<details class="gd"${k===0?' open':''}><summary>${d?fmtDate(d):'Sem data'}<span class="n">${por[g][d].length} lista(s)</span></summary><div class="gl">${por[g][d].join('')}</div></details>`).join('')+'</details>'}).join('');
+}
 /* ---------- abrir lista digital a partir de uma lista ---------- */
-function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,data:$('data').value,turma:v.turma,local:v.local,horario:v.horario,carga:v.carga,instrutor:v.instrutor,extra:v.extra,conteudo:v.conteudo,modelo:modeloAtual()==='novo'?'novo':''}}
+function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,data:$('data').value,turma:v.turma,local:v.local,horario:v.horario,carga:v.carga,instrutor:v.instrutor,extra:v.extra,conteudo:v.conteudo,modelo:modeloAtual()==='novo'?'novo':'',gerador:quemSou()}}
 async function openDigital(i){
   const L=lists[i];
   if(L.tid==null&&!L.nome){toast('Selecione o treinamento desta lista primeiro.',1);return}
@@ -1925,9 +1959,9 @@ async function loadSessions(quieto){
     const box=$('sessBox');
     $('tabDn').textContent=j.listas.filter(x=>!x.meta.encerrada).length||'';
     if(!j.listas.length){box.innerHTML='<div class="empty"><b>Nenhuma lista aberta em '+esc(depNome(curDep))+'.</b><br>Crie uma na aba Gerar listas: marque Pré-registrar, digite os nomes e clique em Abrir para assinatura digital.</div>';return}
-    box.innerHTML=j.listas.map(s=>{
+    box.innerHTML=agruparHtml(j.listas.map(s=>{
       const m=s.meta,pc=s.total?Math.round(s.assinaram/s.total*100):0;
-      return `<div class="sess${m.encerrada?' enc':''}" data-id="${s.id}">
+      const h=`<div class="sess${m.encerrada?' enc':''}" data-id="${s.id}">
         <div class="sesstop"><div><h3>${esc(m.treinamento||'Treinamento')} ${m.encerrada?'<span class="tag">encerrada</span>':''}</h3>
         <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div></div>
         <div class="pct"><b>${pc}%</b><span>${s.assinaram} de ${s.total}</span></div></div>
@@ -1940,7 +1974,7 @@ async function loadSessions(quieto){
           <button class="small" onclick="pdfSessao('${s.id}')">PDF assinado</button>
           <button class="small" onclick="encerrarSess('${s.id}',${!m.encerrada})">${m.encerrada?'Reabrir':'Encerrar'}</button>
           <button class="small danger" style="margin-left:auto" onclick="excluirSess('${s.id}')">Excluir</button>
-        </div><div class="pl" data-pl style="display:none"></div></div>`}).join('');
+        </div><div class="pl" data-pl style="display:none"></div></div>`;return{g:m.gerador,d:m.data,h:h}}));
     Object.keys(abertas).forEach(id=>{if(document.querySelector(`.sess[data-id="${id}"]`))verPart(id,true)});
   }catch(e){if(!quieto)toast(e.message,1);if(e.st===401)initDigital()}
 }
@@ -2038,9 +2072,9 @@ function renderHist(){
   const q=($('hBusca').value||'').toLocaleUpperCase('pt-BR').trim(),box=$('histBox');
   const fis0=modo==='fis';const f=HIST.filter(x=>(fis0?(x.tipo==='fisica'&&x.meta.status!=='concluida'):((hFil.t==='todos'||x.tipo===hFil.t)&&(hFil.s==='todas'||x.meta.status===hFil.s)))&&(!$('hMes').value||(x.meta.data||'').slice(0,7)===$('hMes').value)&&(!q||[x.meta.treinamento,x.meta.instrutor,x.meta.turma,x.meta.local,x.meta.data?fmtDate(x.meta.data):''].join(' ').toLocaleUpperCase('pt-BR').includes(q)));
   if(!f.length){box.innerHTML='<p class="empty">'+(fis0?'Nenhuma lista impressa aguardando foto. Ao gerar uma lista com participantes (pré-visualizar ou baixar), ela aparece aqui.':(HIST.length?'Nenhuma lista com esse filtro.':'Nenhuma lista no histórico ainda.'))+'</p>';return}
-  box.innerHTML=f.map(x=>{
+  const cards=f.map(x=>{
     const m=x.meta,fis=x.tipo==='fisica',conc=m.status==='concluida';
-    return `<div class="sess" data-hid="${x.id}"><h3>${esc(m.treinamento||'Treinamento')}<span class="pill ${fis?'f':'d'}">${fis?'Física':'Digital'}</span><span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
+    const h=`<div class="sess" data-hid="${x.id}"><h3>${esc(m.treinamento||'Treinamento')}<span class="pill ${fis?'f':'d'}">${fis?'Física':'Digital'}</span><span class="pill ${conc?'c':'p'}">${conc?'Concluída':'Pendente'}</span></h3>
       <div class="sub">${[m.data?fmtDate(m.data):'',m.horario,m.turma?'Turma '+m.turma:'',m.local,m.instrutor?'Instrutor: '+m.instrutor:''].filter(Boolean).map(esc).join(' · ')}</div>
       <b>${fis?x.total+' participante(s)'+(x.foto?' · foto anexada':' · sem foto ainda'):x.assinaram+' de '+x.total+' assinaram'}</b>
       <div class="acts">${fis?`
@@ -2049,7 +2083,8 @@ function renderHist(){
         <button class="small" onclick="pdfHist('${x.id}')">Reimprimir PDF</button>
         <button class="small danger" onclick="excluirH('${x.id}')">Excluir</button>`:`
         <button class="small" onclick="abrirDig('${x.id}')">Participantes</button>
-        <button class="small" onclick="pdfSessao('${x.id}')">PDF assinado</button>`}</div></div>`}).join('');
+        <button class="small" onclick="pdfSessao('${x.id}')">PDF assinado</button>`}</div></div>`;return{g:m.gerador,d:m.data,h:h}});
+  box.innerHTML=fis0?agruparHtml(cards):cards.map(c=>c.h).join('');
 }
 // ===== Backup em ZIP: ANO / MÊS / "AAAA-MM-DD - Treinamento.pdf" (ZIP sem compressão, feito aqui mesmo; PDF já é comprimido) =====
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();

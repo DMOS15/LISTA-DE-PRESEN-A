@@ -105,7 +105,7 @@ function metaLimpa(m) {
   return {
     treinamento: txt(m.treinamento, 120).toUpperCase(), data: txt(m.data, 10), turma: txt(m.turma, 30).toUpperCase(), local: txt(m.local, 80).toUpperCase(),
     horario: txt(m.horario, 30).toUpperCase(), carga: txt(m.carga, 12).toUpperCase(), instrutor: txt(m.instrutor, 80).toUpperCase(), extra: txt(m.extra, 200).toUpperCase(),
-    conteudo: txt(m.conteudo, 600).toUpperCase(), modelo: m.modelo === 'novo' ? 'novo' : '',
+    conteudo: txt(m.conteudo, 600).toUpperCase(), modelo: m.modelo === 'novo' ? 'novo' : '', gerador: txt(m.gerador, 60).toUpperCase(),
     encerrada: !!m.encerrada
   };
 }

@@ -82,7 +82,7 @@ module.exports = async (req, res) => {
         const atual = L.parse(meta);
         if (!atual) return L.enviar(res, 404, { erro: 'Lista não encontrada' });
         const existentes = L.pares(pt);
-        const nova = { ...atual, ...L.metaLimpa({ ...b.meta, encerrada: atual.encerrada }) };
+        const nova = { ...atual, ...L.metaLimpa({ ...b.meta, encerrada: atual.encerrada }) }; if (atual.gerador) nova.gerador = atual.gerador;
         const partes = b.participantes ? montarPartes(b.participantes, existentes) : null;
         const cmds = [['SET', `sess:${id}`, JSON.stringify(nova)]];
         if (partes) {
