@@ -101,6 +101,12 @@ button.b:disabled{opacity:.4;cursor:default}
     </div>
   </section>
 
+  <!-- confirmação de identidade -->
+  <section id="tConf" class="tela oculto">
+    <div class="info"><div class="eb">Confirme</div><b>Você é <span id="cNome"></span>?</b><span>Confira para o resultado não ser registrado no nome de outra pessoa.</span></div>
+    <div class="row"><button class="b" onclick="naoSou()">Não, voltar</button><button class="b p" onclick="simSou()">Sim, sou eu</button></div>
+  </section>
+
   <!-- 2. qual avaliação -->
   <section id="tEscolha" class="tela oculto">
     <div class="info"><div class="eb">Olá</div><b id="eNome"></b><span>Escolha a avaliação. São 10 perguntas sobre o que foi apresentado.</span></div>
@@ -115,6 +121,7 @@ button.b:disabled{opacity:.4;cursor:default}
     <div class="alts" id="qAlts"></div>
     <div class="erro" id="qErro"></div>
     <div class="row"><button class="b" id="qVolta" onclick="mover(-1)">Voltar</button><button class="b p" id="qVai" onclick="mover(1)" disabled>Próxima</button></div>
+    <button class="b" style="width:100%;margin-top:14px" onclick="trocarPessoa()">Não sou eu · trocar de pessoa</button>
   </section>
 
   <!-- 4. resultado -->
@@ -125,6 +132,7 @@ button.b:disabled{opacity:.4;cursor:default}
       <p id="rMsg" style="margin:0 0 6px"></p>
     </div>
     <div class="row" id="rBtns"></div>
+    <button class="b" style="width:100%;margin-top:10px" onclick="trocarPessoa()">Outra pessoa vai fazer · trocar de pessoa</button>
     <div class="corr" id="rCorr"></div>
   </section>
 </main>
@@ -135,20 +143,22 @@ const norm=x=>String(x||'').replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR'
 const semAc=x=>norm(x).normalize('NFD').replace(/[̀-ͯ]/g,'');
 const nomeOk=x=>norm(x).split(' ').filter(w=>w.length>=2).length>=2;
 const LET='ABCDEFGH';
-let D=null,turma=null,nome='',prova='',ordem=[],resp=[],pos=0,feitas={};
+const TRN=/^c\d{1,6}$/.test(new URLSearchParams(location.search).get('t')||'')?new URLSearchParams(location.search).get('t'):'';
+let pend='',D=null,turma=null,nome='',prova='',ordem=[],resp=[],pos=0,feitas={};
 const qs=new URLSearchParams(location.search),pIni=['seg','amb'].includes(qs.get('p'))?qs.get('p'):'';
-const K=()=>'prova-nome-'+(turma?turma.id:'dia');
-function tela(id){['load','fatal','tNome','tEscolha','tQ','tRes'].forEach(t=>$(t).classList.toggle('oculto',t!==id));window.scrollTo({top:0})}
+const K=()=>'prova-nome-'+(TRN||'i')+'-'+(turma?turma.id:'dia');
+function tela(id){['load','fatal','tNome','tConf','tEscolha','tQ','tRes'].forEach(t=>$(t).classList.toggle('oculto',t!==id));window.scrollTo({top:0})}
 function embaralhar(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 async function iniciar(){
   try{
-    const r=await fetch('api/prova',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'inicio'})});
+    const r=await fetch('api/prova',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'inicio',treino:TRN})});
     D=await r.json();if(!r.ok||!D.ok)throw new Error(D.erro||'Falha ao carregar.');
   }catch(e){$('fatalMsg').textContent=e.message==='Failed to fetch'?'Sem conexão com a internet.':e.message;tela('fatal');return}
   turma=D.turma;
+  if(!Object.keys(D.provas||{}).length){$('fatalMsg').textContent='A avaliação de '+((D.treino&&D.treino.nome)||'este treinamento')+' ainda não foi liberada. Procure o responsável pelo treinamento.';tela('fatal');return}
   try{feitas=JSON.parse(sessionStorage.getItem('prova-feitas')||'{}')}catch(e){feitas={}}
-  $('nEb').textContent=turma?turma.titulo:'Onboarding SHE';
+  $('nEb').textContent=turma?turma.titulo:((D.treino&&D.treino.nome)||'Onboarding SHE');
   $('nTit').textContent=pIni?D.provas[pIni].titulo:'Avaliações do onboarding';
   $('nDet').textContent='Primeiro, diga quem você é.';
   let salvo='';try{salvo=localStorage.getItem(K())||''}catch(e){}
@@ -162,7 +172,7 @@ function desenharNomes(){
   const q=semAc($('busca').value),l=turma.nomes.filter(n=>!q||semAc(n).includes(q));
   $('nomes').innerHTML=l.length?l.map(n=>`<button class="nome" data-n="${esc(n)}">${esc(n)}<span class="ck">sou eu ›</span></button>`).join(''):'<p class="dica">Nenhum nome encontrado. Use “Não encontrei meu nome”.</p>';
 }
-$('nomes').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;nome=b.dataset.n;salvarNome();depoisNome()});
+$('nomes').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;pedirConfirma(b.dataset.n)});
 function modoManual(v){$('nLista').classList.toggle('oculto',v);$('nManual').classList.toggle('oculto',!v);$('nErro').textContent='';if(v)setTimeout(()=>$('iNome').focus(),50)}
 function confirmarManual(){
   const n=norm($('iNome').value),s=norm($('iSob').value);
@@ -170,9 +180,16 @@ function confirmarManual(){
   if(s.replace(/[^A-ZÀ-Ü]/g,'').length<2){$('nErro').textContent='Digite o seu sobrenome.';$('iSob').focus();return}
   nome=norm(n+' '+s);
   const igual=turma&&turma.nomes&&turma.nomes.find(x=>semAc(x)===semAc(nome));if(igual)nome=igual;
-  salvarNome();depoisNome();
+  pedirConfirma(nome);
 }
+function pedirConfirma(n){pend=n;$('cNome').textContent=n;tela('tConf')}
+function simSou(){nome=pend;salvarNome();depoisNome()}
+function naoSou(){pend='';const tem=turma&&turma.nomes&&turma.nomes.length;if(!tem)modoManual(true);tela('tNome')}
 function salvarNome(){try{localStorage.setItem(K(),nome)}catch(e){}}
+function trocarPessoa(){
+  if(!$('tQ').classList.contains('oculto')&&resp.some(r=>r!=null)&&!confirm('Trocar de pessoa? As respostas desta prova serão descartadas.'))return;
+  trocarNome();
+}
 function trocarNome(){try{localStorage.removeItem(K())}catch(e){}nome='';const tem=turma&&turma.nomes&&turma.nomes.length;modoManual(!tem);$('busca').value='';desenharNomes();tela('tNome')}
 function depoisNome(){if(pIni)comecar(pIni);else escolher()}
 function escolher(){
@@ -203,7 +220,7 @@ async function mover(d){
   if(resp.some(r=>r==null)){pos=resp.findIndex(r=>r==null);pos=ordem.findIndex(o=>o.i===pos);desenharQ();$('qErro').textContent='Falta responder esta pergunta.';return}
   $('qVai').disabled=true;$('qVai').textContent='Enviando…';
   try{
-    const r=await fetch('api/prova',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'enviar',turma:turma?turma.id:'',nome,prova,respostas:resp})});
+    const r=await fetch('api/prova',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'enviar',treino:TRN,turma:turma?turma.id:'',nome,prova,respostas:resp})});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||'Falha ao enviar.');
     feitas[prova+'|'+nome]={nota:j.nota,aprovado:j.aprovado};try{sessionStorage.setItem('prova-feitas',JSON.stringify(feitas))}catch(e){}
     resultado(j);
@@ -219,6 +236,7 @@ function resultado(j){
   tela('tRes');
 }
 document.addEventListener('keydown',e=>{if(!$('tQ').classList.contains('oculto')){const k=e.key.toUpperCase(),i=LET.indexOf(k);const bs=document.querySelectorAll('#qAlts .alt');if(i>=0&&bs[i])bs[i].click();else if(e.key==='Enter'&&!$('qVai').disabled)mover(1)}
+  else if(e.key==='Enter'&&!$('tConf').classList.contains('oculto'))simSou();
   else if(e.key==='Enter'&&!$('nManual').classList.contains('oculto')&&!$('tNome').classList.contains('oculto'))confirmarManual()});
 iniciar();
 </script>

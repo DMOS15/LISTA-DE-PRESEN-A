@@ -196,6 +196,10 @@ table.pg button.icon{padding:2px 7px;font-size:13px}
 .slctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .slctl .cnt{font-family:var(--h);font-size:20px;letter-spacing:.04em;min-width:90px;text-align:center}
 .slsec{display:flex;gap:6px;margin-left:auto}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.subtabs button{padding:9px 14px;font-size:13.5px;font-weight:700;border:1px solid var(--latte);background:#fffdf9;color:var(--doppio);cursor:pointer;border-radius:0}
+.subtabs button.on{background:var(--doppio);color:var(--flat);border-color:var(--doppio)}
+.vidbox{margin-top:14px}.vidbox iframe,.vidbox video{width:100%;aspect-ratio:16/9;border:0;background:#000}
 .slsec button.on{background:var(--doppio);color:var(--flat)}
 .thumbs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity}
 .thumbs button{flex:0 0 auto;padding:0;border:2px solid transparent;background:none;cursor:pointer;position:relative;scroll-snap-align:center}
@@ -430,7 +434,7 @@ table.noxl .xcol{display:none}
     <div class="grp">Configurar</div>
     <button id="tabC" onclick="showTab('cad')"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><span>Cadastros</span></button>
     <div class="grp">Restrito · com PIN</div>
-    <button id="tabI" onclick="showTab('int')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12"/><path d="M12 16v4M8 20h8M10 8l4 2-4 2z"/></svg><span>Integração</span><svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+    <button id="tabI" onclick="showTab('int')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12"/><path d="M12 16v4M8 20h8M10 8l4 2-4 2z"/></svg><span>Treinamentos SHE</span><svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
     <button id="tabH" onclick="showTab('hist')"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/><path d="M12 8v4l3 2"/></svg><span>Histórico</span><svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
     <button id="tabA" onclick="showTab('atu')"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M4 9h16M4 15h16M10 3v18"/><path d="M14 12l3 0" /></svg><span>Atualização SHE</span><svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
   </nav>
@@ -491,9 +495,9 @@ table.noxl .xcol{display:none}
 </div>
 <div class="view" id="v-int" style="display:none">
 <section class="card" id="intLockCard">
-  <div class="sh"><span class="num">★</span><h2>Acesso à integração</h2></div>
+  <div class="sh"><span class="num">★</span><h2>Acesso aos treinamentos de SHE</h2></div>
   <div class="lock">
-    <p class="hint" style="margin-top:0">Digite o <b>PIN do departamento</b> selecionado no topo (ou o PIN mestre) para abrir a apresentação e os resultados das avaliações.</p>
+    <p class="hint" style="margin-top:0">Digite o <b>PIN do departamento</b> selecionado no topo (ou o PIN mestre) para abrir os treinamentos de SHE (lista, apresentação, vídeo e avaliações).</p>
     <input type="password" id="intPinIn" autocomplete="off" placeholder="PIN" onkeydown="if(event.key==='Enter')intLiberar()">
     <button class="primary" onclick="intLiberar()">Liberar</button>
     <p class="hint" id="intLockMsg"></p>
@@ -501,7 +505,12 @@ table.noxl .xcol{display:none}
 </section>
 <div id="intPan" style="display:none">
 <section class="card">
-  <div class="sh"><span class="num">1</span><h2>Turma de integração</h2><button class="small" onclick="intSair()" style="margin-left:auto">Bloquear</button></div>
+  <div class="sh"><span class="num">★</span><h2>Treinamentos de SHE</h2><button class="small" onclick="intSair()" style="margin-left:auto">Bloquear</button></div>
+  <div class="grid"><div class="full"><label>Treinamento</label><select id="trSel" onchange="trTrocar()"></select></div></div>
+  <div class="subtabs" id="trSub"><button data-sp="turma" onclick="spIr('turma')">Turma e lista</button><button data-sp="apres" onclick="spIr('apres')">Apresentação</button><button data-sp="video" onclick="spIr('video')">Vídeo</button><button data-sp="res" onclick="spIr('res')">Avaliação e resultados</button></div>
+</section>
+<section class="card" id="sp-turma">
+  <div class="sh"><h2 id="trTurmaH">Turma de integração</h2></div>
   <div id="intStatus"></div>
   <div id="intForm" style="margin-top:14px">
     <div class="grid">
@@ -512,20 +521,38 @@ table.noxl .xcol{display:none}
     <div class="pgt"><button class="primary" id="intBtnAbrir" onclick="intSalvar()">Abrir integração</button><button class="small" id="intBtnCancel" onclick="intEditar(false)" style="display:none">Cancelar</button><span class="hint" style="margin:0">Quem não estiver na lista pode digitar o próprio nome na prova (nome e sobrenome obrigatórios).</span></div>
   </div>
 </section>
-<section class="card">
-  <div class="sh"><span class="num">2</span><h2>Apresentação</h2>
+<section class="card" id="sp-apres2" style="display:none">
+  <div class="sh"><h2>Apresentação</h2></div>
+  <div class="grid">
+    <div class="full"><label>Link da apresentação (PowerPoint/PDF no SharePoint, OneDrive, Google Slides…)</label><input id="cfApres" placeholder="https://…" maxlength="500"></div>
+    <div class="full"><label>Observações</label><textarea id="cfObs" rows="3" maxlength="400" placeholder="Ex.: versão da apresentação, quem ministra, duração…"></textarea></div>
+  </div>
+  <div class="pgt"><button class="primary" onclick="trCfgSalvar()">Salvar</button><button class="small" id="cfAbrirAp" onclick="trAbrirLink('cfApres')">Abrir apresentação</button></div>
+  <p class="hint">Para apresentar aqui no site, com a tela do apresentador (como na integração), a apresentação precisa ser convertida em slides. Isso ainda é feito por fora: envie o arquivo (PPTX ou PDF) ao responsável pelo site e ele fica disponível nesta página. Enquanto isso, o link acima guarda a apresentação deste treinamento.</p>
+</section>
+<section class="card" id="sp-video" style="display:none">
+  <div class="sh"><h2>Vídeo do treinamento</h2></div>
+  <div class="grid"><div class="full"><label>Link do vídeo (YouTube, Vimeo, arquivo .mp4 ou link do SharePoint/OneDrive)</label><input id="cfVideo" placeholder="https://…" maxlength="500"></div></div>
+  <div class="pgt"><button class="primary" onclick="trCfgSalvar()">Salvar</button><button class="small" onclick="trAbrirLink('cfVideo')">Abrir em outra aba</button></div>
+  <div class="vidbox" id="vidBox"></div>
+  <p class="hint">O envio do arquivo de vídeo direto para o site ainda não está disponível (o plano gratuito não guarda vídeos). Hospede o vídeo onde já existe armazenamento (YouTube como “não listado”, SharePoint, OneDrive) e cole o link aqui; YouTube, Vimeo e .mp4 tocam dentro da página.</p>
+</section>
+<section class="card" id="sp-apres">
+  <div class="sh"><h2>Apresentação</h2>
     <div class="slsec"><button class="small" data-sec="1" onclick="slIr(1)">Segurança</button><button class="small" data-sec="34" onclick="slIr(34)">Meio Ambiente</button></div></div>
   <div class="stage" id="slStage"><img id="slImg" alt="Slide da apresentação"><div class="zona e" onclick="event.stopPropagation();slMover(-1)"></div><div class="zona d" onclick="event.stopPropagation();slMover(1)"></div></div>
   <div class="slctl"><button class="small" onclick="slMover(-1)">◀ Anterior</button><span class="cnt" id="slCnt"></span><button class="small" onclick="slMover(1)">Próximo ▶</button><button class="small" onclick="slApresentar()" style="margin-left:auto" title="Mostra só o slide, em tela cheia, nesta tela">Tela cheia nesta tela</button><button class="primary" onclick="pcIniciar()">▶ Apresentar com tela do apresentador</button></div>
   <div class="thumbs" id="slThumbs"></div>
   <p class="hint"><b>Apresentar</b> abre a tela da plateia em outra janela (arraste para o projetor ou segundo monitor e clique nela para a tela cheia) e deixa <b>nesta tela</b> o controle: slide atual, próximo slide, cronômetro e quantos já enviaram a avaliação. Setas, espaço e o passador de slides avançam; Esc encerra. Os QR codes levam para <span id="intLink"></span>.</p>
 </section>
-<section class="card">
-  <div class="sh"><span class="num">3</span><h2>Resultados das avaliações</h2>
+<section class="card" id="sp-res">
+  <div class="sh"><h2 id="trResH">Resultados das avaliações</h2>
     <select id="intTurmaSel" onchange="intResultados()" style="width:auto;margin-left:auto;max-width:320px"></select>
     <button class="small" onclick="intResultados()">Atualizar</button><button class="small" onclick="intCsv()">Baixar planilha</button></div>
   <div class="kpis" id="intKpis"></div>
-  <div class="tw" style="max-height:460px"><table><thead><tr><th>#</th><th>Nome</th><th>Segurança</th><th>Meio Ambiente</th><th>Situação</th></tr></thead><tbody id="intBody"></tbody></table></div>
+  <div class="pgt" style="margin:0 0 12px"><span class="hint" style="margin:0">Link da avaliação: <b id="trLink"></b></span><button class="small" onclick="trCopiar()">Copiar link</button><button class="small" onclick="trQR()">QR code</button></div>
+  <div class="hint" id="trSemProva" style="display:none;margin:0 0 12px;padding:10px 12px;border:1px dashed var(--mocha)">As perguntas deste treinamento ainda não foram cadastradas. Quando forem, a avaliação aparece por este link e QR code e os resultados entram na tabela abaixo.</div>
+  <div class="tw" style="max-height:460px"><table><thead><tr id="intHead"></tr></thead><tbody id="intBody"></tbody></table></div>
   <p class="hint">Aprovação com <b>70%</b> ou mais em cada avaliação. Vale a melhor nota; a coluna mostra também quantas tentativas a pessoa fez. A tabela se atualiza sozinha a cada 10 segundos.</p>
 </section>
 </div>
@@ -950,23 +977,78 @@ const nomeOk=x=>normNome(x).split(' ').filter(w=>w.length>=2).length>=2;
 
 /* ---------- Integração (onboarding): apresentação + avaliações ---------- */
 const SL_N=52,SL_QR={33:'seg',52:'amb'},SL_SEC=n=>n>=34?34:1;
-let slAt=1,pinInt='',intDados=null,intTurmaAtiva=null,intRes=[],tInt=null,tPlacar=null,intEdit=false,intFontes=[];
+let curTr='integracao',spAt='turma',trCfg={},slAt=1,pinInt='',intDados=null,intTurmaAtiva=null,intRes=[],tInt=null,tPlacar=null,intEdit=false,intFontes=[];
 try{pinInt=sessionStorage.getItem('pin-int')||''}catch(e){}
 const slSrc=n=>'onboarding/s'+String(n).padStart(2,'0')+'.jpg';
 async function intApi(corpo){
   let r,j={};
-  try{r=await fetch('api/prova',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pinInt,dep:curDep,...corpo})});j=await r.json().catch(()=>({}))}
+  try{r=await fetch('api/prova',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pinInt,dep:curDep,treino:curTr==='integracao'?'':curTr,...corpo})});j=await r.json().catch(()=>({}))}
   catch(e){throw new Error('Sem conexão com o servidor.')}
   if(r.status===401){intSair();$('intLockMsg').textContent='PIN incorreto.'}
   if(r.status===404&&!j.erro)throw new Error('O servidor das avaliações não está disponível aqui.');
   if(!r.ok)throw new Error(j.erro||'Falha ao falar com o servidor.');
   return j;
 }
+const ehInteg=()=>curTr==='integracao';
+const trNome=()=>{if(ehInteg())return 'Integração básica';const c=catalog.find(x=>'c'+x.id===curTr);return c?c.nome:'Treinamento'};
+const trPV=()=>ehInteg()?[['seg','Segurança'],['amb','Meio Ambiente']]:[['av','Avaliação']];
+const trProvaUrl=()=>new URL('prova.html'+(ehInteg()?'':'?t='+curTr),location.href).href;
+function trMontarSel(){
+  const s=$('trSel'),v=curTr;
+  s.innerHTML='<option value="integracao">Integração básica (Segurança + Meio Ambiente)</option>'+catalog.filter(c=>c.dep===curDep).map(c=>`<option value="c${c.id}">${esc(c.nome)}</option>`).join('');
+  s.value=[...s.options].some(o=>o.value===v)?v:'integracao';curTr=s.value;
+}
+function trTrocar(){
+  if(pcOn)pcEncerrar();
+  curTr=$('trSel').value;intTurmaAtiva=null;intEdit=false;intRes=[];$('intTit').value='';$('intNomes').value='';$('intFonte').value='';intContar();
+  trAplicar();intCarregar();if(!ehInteg())trCfgCarregar();else slDesenhar();
+}
+function spIr(k){spAt=k;trAplicar()}
+function trAplicar(){
+  const integ=ehInteg();
+  if(integ&&spAt==='video')spAt='turma';
+  document.querySelector('#trSub [data-sp="video"]').style.display=integ?'none':'';
+  document.querySelectorAll('#trSub [data-sp]').forEach(b=>b.classList.toggle('on',b.dataset.sp===spAt));
+  $('sp-turma').style.display=spAt==='turma'?'':'none';
+  $('sp-apres').style.display=spAt==='apres'&&integ?'':'none';$('sp-apres2').style.display=spAt==='apres'&&!integ?'':'none';
+  $('sp-video').style.display=spAt==='video'&&!integ?'':'none';$('sp-res').style.display=spAt==='res'?'':'none';
+  const n=trNome();$('trTurmaH').textContent='Turma · '+n;$('trResH').textContent='Avaliação e resultados';
+  $('trLink').textContent=trProvaUrl().replace(/^https?:\/\//,'');$('trSemProva').style.display=integ?'none':'';
+  $('intTit').placeholder='Ex.: '+n.toUpperCase()+' '+new Date().toLocaleDateString('pt-BR');
+  intHead();
+}
+function intHead(){$('intHead').innerHTML='<th>#</th><th>Nome</th>'+trPV().map(p=>`<th>${p[1]}</th>`).join('')+'<th>Situação</th>'}
+async function trCfgCarregar(){
+  trCfg={};try{trCfg=(await intApi({acao:'cfg'})).cfg||{}}catch(e){toast(e.message,1)}
+  $('cfApres').value=trCfg.apres||'';$('cfVideo').value=trCfg.video||'';$('cfObs').value=trCfg.obs||'';trVideo();
+}
+async function trCfgSalvar(){
+  try{trCfg=(await intApi({acao:'cfgsalvar',nome:trNome(),apres:$('cfApres').value,video:$('cfVideo').value,obs:$('cfObs').value})).cfg;
+    const bad=($('cfApres').value&&!trCfg.apres)||($('cfVideo').value&&!trCfg.video);
+    if(bad)toast('O link precisa começar com http:// ou https://',1);else toast('Salvo.');
+    $('cfApres').value=trCfg.apres||'';$('cfVideo').value=trCfg.video||'';trVideo()}catch(e){toast(e.message,1)}
+}
+function trAbrirLink(id){const u=$(id).value.trim();if(!/^https?:\/\//i.test(u)){toast('Salve um link válido primeiro.',1);return}window.open(u,'_blank','noopener')}
+function trVideo(){
+  const u=(trCfg.video||'').trim(),b=$('vidBox');if(!u){b.innerHTML='<p class="hint">Nenhum vídeo cadastrado ainda.</p>';return}
+  let m;
+  if(m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/))b.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen loading="lazy" title="Vídeo do treinamento"></iframe>`;
+  else if(m=u.match(/vimeo\.com\/(\d+)/))b.innerHTML=`<iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen loading="lazy" title="Vídeo do treinamento"></iframe>`;
+  else if(/\.(mp4|webm|ogg)(\?|$)/i.test(u)){b.innerHTML='<video controls preload="metadata"></video>';b.firstChild.src=u}
+  else b.innerHTML=`<p class="hint">Este link abre fora da página: <a href="${esc(u)}" target="_blank" rel="noopener">abrir vídeo</a>.</p>`;
+}
+function trCopiar(){const u=trProvaUrl();(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Link copiado.'),()=>prompt('Copie o link:',u))}
+function trQR(){
+  const t=trProvaUrl(),q=makeQR(t),c=$('qrC'),z=8,quiet=4,n=q.n,px=(n+quiet*2)*z;
+  c.width=px;c.height=px;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,px,px);x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.dark(r,k))x.fillRect((k+quiet)*z,(r+quiet)*z,z,z);
+  $('qrT').textContent='Avaliação · '+trNome();$('qrL').textContent=t;$('qrbox').style.display='flex';
+}
 function intAbrir(){
   $('intLink').innerHTML=`<b>${esc(new URL('prova.html',location.href).href.replace(/^https?:\/\//,''))}</b>`;
   if(!pinInt){$('intLockCard').style.display='';$('intPan').style.display='none';setTimeout(()=>{try{$('intPinIn').focus()}catch(e){}},50);return}
   $('intLockCard').style.display='none';$('intPan').style.display='';
-  slDesenhar();intCarregar();clearInterval(tInt);tInt=setInterval(()=>{if(!document.hidden&&aba==='int'&&pinInt)intResultados(true)},10000);
+  trMontarSel();trAplicar();if(curTr==='integracao')slDesenhar();intCarregar();clearInterval(tInt);tInt=setInterval(()=>{if(!document.hidden&&aba==='int'&&pinInt)intResultados(true)},10000);
 }
 function intPausa(){clearInterval(tInt);if(pcOn)pcEncerrar()}
 async function intLiberar(){
@@ -988,14 +1070,14 @@ async function intCarregar(){
 function intDesenharStatus(){
   const t=intTurmaAtiva,box=$('intStatus');
   if(t&&!intEdit){
-    box.innerHTML=`<div class="intst"><span class="dotv"></span><div><b class="big">${esc(t.titulo)}</b><br><span class="hint" style="margin:0">Integração aberta · ${t.n?t.n+' nomes na lista':'sem lista (cada um digita o nome)'} · os QR codes dos slides já levam para esta turma</span></div>
-      <div class="acoes"><button class="small" onclick="intEditar(true)">Editar nomes</button><button class="small danger" onclick="intEncerrar()">Encerrar integração</button></div></div>`;
+    box.innerHTML=`<div class="intst"><span class="dotv"></span><div><b class="big">${esc(t.titulo)}</b><br><span class="hint" style="margin:0">Turma aberta · ${t.n?t.n+' nomes na lista':'sem lista (cada um digita o nome)'} · os QR codes dos slides já levam para esta turma</span></div>
+      <div class="acoes"><button class="small" onclick="intEditar(true)">Editar nomes</button><button class="small danger" onclick="intEncerrar()">Encerrar turma</button></div></div>`;
     $('intForm').style.display='none';
   }else{
-    box.innerHTML=t?'':'<div class="intst"><div><b class="big">Nenhuma integração aberta</b><br><span class="hint" style="margin:0">Abra uma turma antes de apresentar. Sem turma aberta, as avaliações feitas pelo QR code ficam no grupo do dia.</span></div></div>';
+    box.innerHTML=t?'':'<div class="intst"><div><b class="big">Nenhuma turma aberta</b><br><span class="hint" style="margin:0">Abra uma turma antes do treinamento. Sem turma aberta, as avaliações feitas pelo QR code ficam no grupo do dia.</span></div></div>';
     $('intForm').style.display='';
-    $('intBtnAbrir').textContent=t&&intEdit?'Salvar nomes':'Abrir integração';$('intBtnCancel').style.display=t&&intEdit?'':'none';
-    if(!$('intTit').value)$('intTit').value='INTEGRAÇÃO '+new Date().toLocaleDateString('pt-BR');
+    $('intBtnAbrir').textContent=t&&intEdit?'Salvar nomes':'Abrir turma';$('intBtnCancel').style.display=t&&intEdit?'':'none';
+    if(!$('intTit').value)$('intTit').value=(ehInteg()?'INTEGRAÇÃO':trNome().toUpperCase())+' '+new Date().toLocaleDateString('pt-BR');
   }
 }
 async function intEditar(v){
@@ -1026,36 +1108,37 @@ async function intSalvar(){
   if(ruins.length&&!confirm(ruins.length+' linha(s) sem nome e sobrenome serão ignoradas:\n'+ruins.slice(0,5).join('\n')+'\n\nContinuar?'))return;
   try{
     if(intTurmaAtiva&&intEdit){await intApi({acao:'nomes',id:intTurmaAtiva.id,titulo:$('intTit').value,nomes:nomes.filter(nomeOk)});toast('Nomes atualizados.')}
-    else{await intApi({acao:'abrir',titulo:$('intTit').value,nomes:nomes.filter(nomeOk)});toast('Integração aberta. Os QR codes já levam para esta turma.')}
+    else{await intApi({acao:'abrir',nome:trNome(),titulo:$('intTit').value,nomes:nomes.filter(nomeOk)});toast('Turma aberta. Os QR codes já levam para esta turma.')}
     intEdit=false;$('intNomes').value='';$('intTit').value='';$('intFonte').value='';intContar();await intCarregar();
     $('intTurmaSel').value=intDados.ativa||'';intResultados(true);
   }catch(e){toast(e.message,1)}
 }
 async function intEncerrar(){
-  if(!confirm('Encerrar a integração? Os resultados ficam guardados; novas avaliações irão para o grupo do dia.'))return;
-  try{await intApi({acao:'encerrar'});intEdit=false;toast('Integração encerrada.');intCarregar()}catch(e){toast(e.message,1)}
+  if(!confirm('Encerrar a turma? Os resultados ficam guardados; novas avaliações irão para o grupo do dia.'))return;
+  try{await intApi({acao:'encerrar'});intEdit=false;toast('Turma encerrada.');intCarregar()}catch(e){toast(e.message,1)}
 }
 async function intResultados(quieto){
-  const id=$('intTurmaSel').value;if(!id){$('intBody').innerHTML='<tr><td colspan="5" class="empty">Nenhuma avaliação ainda.</td></tr>';$('intKpis').innerHTML='';return}
+  const PV=trPV(),id=$('intTurmaSel').value,cols=PV.length+3;
+  if(!id){$('intBody').innerHTML=`<tr><td colspan="${cols}" class="empty">Nenhuma turma ainda.</td></tr>`;$('intKpis').innerHTML='';return}
   let j;try{j=await intApi({acao:'resultados',id})}catch(e){if(!quieto)toast(e.message,1);return}
   intRes=j.resultados;const pessoas=new Map();
   (j.turma.nomes||[]).forEach(n=>pessoas.set(n,{nome:n,lista:true}));
   intRes.forEach(r=>{const p=pessoas.get(r.nome)||{nome:r.nome,lista:false};p[r.prova]=r;pessoas.set(r.nome,p)});
   const arr=[...pessoas.values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
-  const ok=p=>p.seg&&p.seg.aprovadoAlguma&&p.amb&&p.amb.aprovadoAlguma;
-  const fez=p=>p.seg||p.amb;
+  const ok=p=>PV.every(([k])=>p[k]&&p[k].aprovadoAlguma),fez=p=>PV.some(([k])=>p[k]),mult=PV.length>1;
   const cel=r=>r?`<span class="nt ${r.aprovadoAlguma?'ok':'no'}">${r.melhor}%</span>${r.tentativas>1?` <span class="hint" style="margin:0">${r.tentativas}×</span>`:''}`:'<span class="nt nd">—</span>';
-  $('intBody').innerHTML=arr.length?arr.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.nome)}${p.lista?'':' <span class="tag">fora da lista</span>'}</td><td>${cel(p.seg)}</td><td>${cel(p.amb)}</td><td>${ok(p)?'<b>Aprovado nas duas</b>':fez(p)?((p.seg&&!p.seg.aprovadoAlguma)||(p.amb&&!p.amb.aprovadoAlguma)?'Precisa refazer':'Falta uma avaliação'):'<span class="hint" style="margin:0">Não fez ainda</span>'}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Ninguém nesta turma ainda.</td></tr>';
-  const nS=arr.filter(p=>p.seg).length,nA=arr.filter(p=>p.amb).length;
-  $('intKpis').innerHTML=`<div><b>${arr.length}</b><span>pessoas</span></div><div><b>${nS}</b><span>fizeram Segurança</span></div><div><b>${nA}</b><span>fizeram Meio Ambiente</span></div><div><b>${arr.filter(ok).length}</b><span>aprovados nas duas</span></div>`;
+  const sit=p=>ok(p)?(mult?'<b>Aprovado nas duas</b>':'<b>Aprovado</b>'):fez(p)?(PV.some(([k])=>p[k]&&!p[k].aprovadoAlguma)?'Precisa refazer':'Falta uma avaliação'):'<span class="hint" style="margin:0">Não fez ainda</span>';
+  intHead();
+  $('intBody').innerHTML=arr.length?arr.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.nome)}${p.lista?'':' <span class="tag">fora da lista</span>'}</td>${PV.map(([k])=>`<td>${cel(p[k])}</td>`).join('')}<td>${sit(p)}</td></tr>`).join(''):`<tr><td colspan="${cols}" class="empty">Ninguém nesta turma ainda.</td></tr>`;
+  $('intKpis').innerHTML=`<div><b>${arr.length}</b><span>pessoas</span></div>`+PV.map(([k,n])=>`<div><b>${arr.filter(p=>p[k]).length}</b><span>fizeram ${n}</span></div>`).join('')+`<div><b>${arr.filter(ok).length}</b><span>${mult?'aprovados nas duas':'aprovados'}</span></div>`;
 }
 function intCsv(){
   if(!intRes.length){toast('Nenhum resultado para baixar.',1);return}
   const t=$('intTurmaSel').selectedOptions[0].textContent.replace(/^● /,'');
   const linhas=[['Turma','Nome','Avaliação','Nota (%)','Melhor nota (%)','Acertos','Total','Aprovado','Tentativas','Na lista','Data e hora']];
-  intRes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')||a.prova.localeCompare(b.prova)).forEach(r=>linhas.push([t,r.nome,r.prova==='seg'?'Segurança':'Meio Ambiente',r.nota,r.melhor,r.acertos,r.total,r.aprovadoAlguma?'SIM':'NÃO',r.tentativas,r.naLista?'SIM':'NÃO',new Date(r.quando).toLocaleString('pt-BR')]));
+  intRes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')||a.prova.localeCompare(b.prova)).forEach(r=>linhas.push([t,r.nome,(trPV().find(p=>p[0]===r.prova)||[0,r.prova])[1],r.nota,r.melhor,r.acertos,r.total,r.aprovadoAlguma?'SIM':'NÃO',r.tentativas,r.naLista?'SIM':'NÃO',new Date(r.quando).toLocaleString('pt-BR')]));
   const csv='﻿'+linhas.map(l=>l.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='avaliacoes_'+t.replace(/[^A-Za-z0-9À-ú]+/g,'_').slice(0,50)+'.csv';document.body.appendChild(a);a.click();a.remove();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='avaliacoes_'+(ehInteg()?'':trNome().replace(/[^A-Za-z0-9À-ú]+/g,'_').slice(0,30)+'_')+t.replace(/[^A-Za-z0-9À-ú]+/g,'_').slice(0,50)+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
 
 /* modo apresentador: este painel controla; a tela da plateia é outra janela (apresentacao.html) sincronizada por BroadcastChannel */
@@ -1691,7 +1774,7 @@ const PH={
   cad:['Configurar','Cadastros','Treinamentos, instrutores e departamentos usados por todo o site. Qualquer pessoa edita; excluir vários itens de uma vez pede o PIN mestre.'],
   digital:['Dia a dia','Presença digital','Listas abertas para assinar pelo celular, com link e QR code. Sem PIN: qualquer área acompanha.'],
   fis:['Dia a dia','Presença física','Listas impressas aguardando a foto da folha assinada e a conferência. Sem PIN.'],
-  int:['Restrito · com PIN','Integração (onboarding)','Apresente o onboarding de SHE direto pelo site e acompanhe as avaliações de Segurança e Meio Ambiente feitas pelo QR code.'],
+  int:['Restrito · com PIN','Treinamentos SHE','Uma página para cada treinamento de SHE: lista de presença, apresentação, vídeo e avaliação. Comece pela integração básica (onboarding).'],
   hist:['Restrito · com PIN','Histórico','Listas concluídas e encerradas, registros por pessoa, backup em PDF e planilha.'],
   atu:['Restrito · PIN mestre','Atualização dos Excel','Envie as presenças confirmadas para os Excel de treinamentos obrigatórios.']};
 function setPH(t){const h=PH[t]||PH.gerar;$('phE').textContent=h[0];$('phT').textContent=h[1];$('phD').textContent=h[2];document.title=h[1]+' · Lista de Presença'}
