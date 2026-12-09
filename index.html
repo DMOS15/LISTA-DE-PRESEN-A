@@ -535,7 +535,7 @@ table.noxl .xcol{display:none}
   <div class="grid"><div class="full"><label>Link do vídeo (YouTube, Vimeo, arquivo .mp4 ou link do SharePoint/OneDrive)</label><input id="cfVideo" placeholder="https://…" maxlength="500"></div></div>
   <div class="pgt"><button class="primary" onclick="trCfgSalvar()">Salvar</button><button class="small" onclick="trAbrirLink('cfVideo')">Abrir em outra aba</button></div>
   <div class="vidbox" id="vidBox"></div>
-  <p class="hint">O envio do arquivo de vídeo direto para o site ainda não está disponível (o plano gratuito não guarda vídeos). Hospede o vídeo onde já existe armazenamento (YouTube como “não listado”, SharePoint, OneDrive) e cole o link aqui; YouTube, Vimeo e .mp4 tocam dentro da página.</p>
+  <p class="hint">Se não houver link salvo, o site toca o arquivo <b>treinamentos/&lt;código&gt;/video.mp4</b> do repositório, quando existir (é assim que o CCC foi publicado). O envio direto pelo navegador ainda não existe (o plano gratuito não guarda vídeos). Hospede o vídeo onde já existe armazenamento (YouTube como “não listado”, SharePoint, OneDrive) e cole o link aqui; YouTube, Vimeo e .mp4 tocam dentro da página.</p>
 </section>
 <section class="card" id="sp-apres">
   <div class="sh"><h2>Apresentação</h2>
@@ -1029,8 +1029,10 @@ async function trCfgSalvar(){
     $('cfApres').value=trCfg.apres||'';$('cfVideo').value=trCfg.video||'';trVideo()}catch(e){toast(e.message,1)}
 }
 function trAbrirLink(id){const u=$(id).value.trim();if(!/^https?:\/\//i.test(u)){toast('Salve um link válido primeiro.',1);return}window.open(u,'_blank','noopener')}
-function trVideo(){
-  const u=(trCfg.video||'').trim(),b=$('vidBox');if(!u){b.innerHTML='<p class="hint">Nenhum vídeo cadastrado ainda.</p>';return}
+async function trVideo(){
+  let u=(trCfg.video||'').trim();const b=$('vidBox'),tr=curTr;
+  if(!u){try{const p='treinamentos/'+tr+'/video.mp4',r=await fetch(p,{method:'HEAD',cache:'no-store'});if(r.ok&&tr===curTr)u=new URL(p,location.href).href}catch(e){}}
+  if(!u){b.innerHTML='<p class="hint">Nenhum vídeo cadastrado ainda.</p>';return}
   let m;
   if(m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/))b.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen loading="lazy" title="Vídeo do treinamento"></iframe>`;
   else if(m=u.match(/vimeo\.com\/(\d+)/))b.innerHTML=`<iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen loading="lazy" title="Vídeo do treinamento"></iframe>`;
