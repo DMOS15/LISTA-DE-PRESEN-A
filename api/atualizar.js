@@ -14,6 +14,30 @@ const TAB_CAD = { colaborador: process.env.ATU_TAB_CADASTRO_COLAB || 'CADASTRO',
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const normNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 const ENVIADOS = 'atu:enviados';
+// O SHECard mostra o nome abreviado (primeiro + um sobrenome); o Excel tem o nome completo. O ID (IDFIXO) é igual nas duas bases.
+const SHE_URL = { colaborador: 'https://dmos15.github.io/treinamentos-colaboradores/dados.json', terceiro: 'https://dmos15.github.io/treinamentos-colaboradores/dados_terceiros.json' };
+const cacheIds = {};
+async function idsShe(destino) {
+  const c = cacheIds[destino];
+  if (c && Date.now() - c.t < 600000) return c.m;
+  const m = {};
+  try {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(SHE_URL[destino] + '?' + Date.now(), { signal: ctl.signal, cache: 'no-store' });
+    clearTimeout(to);
+    if (r.ok) {
+      const arr = await r.json(), conta = {};
+      (Array.isArray(arr) ? arr : []).forEach(x => {
+        const k = normNome(x.COLABORADOR_EXIBICAO), id = String(x.IDFIXO == null ? '' : x.IDFIXO).trim();
+        if (!k || !id) return;
+        if (m[k] && m[k] !== id) conta[k] = true; else m[k] = id;
+      });
+      Object.keys(conta).forEach(k => { delete m[k]; }); // nome de exibição repetido: sem ID, o script casa pelo nome
+      cacheIds[destino] = { t: Date.now(), m };
+    }
+  } catch (e) { /* sem ID: o script casa pelo nome */ }
+  return m;
+}
 
 async function presentes(id, tipo) {
   if (tipo === 'digital') {
@@ -93,8 +117,9 @@ module.exports = async (req, res) => {
       const campos = destino === 'terceiro' ? ['TIPO', 'CATEGORIA', 'SUBCATEGORIA', 'MULTIPLICADOR', 'FORNECEDOR'] : ['ORIGEM', 'FORNECEDOR'];
       campos.forEach(c => { const x = L.txt(b.extra && b.extra[c], 60).toUpperCase(); if (x) v[c] = x; });
 
+      const ids = await idsShe(destino);
       const loteId = id + '-' + Date.now().toString(36);
-      const lote = { loteId, tipo: destino, tabelaCadastro: TAB_CAD[destino], gerado: new Date().toISOString(), linhas: nomes.map(n => ({ nome: n, treinamento: v.TREINAMENTO, tabela, data: m.data, valores: v })) };
+      const lote = { loteId, tipo: destino, tabelaCadastro: TAB_CAD[destino], gerado: new Date().toISOString(), linhas: nomes.map(n => ({ nome: n, id: ids[normNome(n)] || '', treinamento: v.TREINAMENTO, tabela, data: m.data, valores: v })) };
       if (b.simular) return L.enviar(res, 200, { ok: true, simulado: true, lote });
 
       const f = faltando();

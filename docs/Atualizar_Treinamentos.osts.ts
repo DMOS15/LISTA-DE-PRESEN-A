@@ -13,6 +13,7 @@
 
 interface Linha {
   nome: string;
+  id?: string; // IDFIXO do SHECard (colaborador) ou ID T-000 (terceiro); o nome do SHECard vem abreviado
   treinamento: string;
   tabela: string;
   data: string; // AAAA-MM-DD
@@ -23,6 +24,13 @@ interface Lote {
   loteId: string;
   tipo: string; // "colaborador" | "terceiro"
   linhas: Linha[];
+}
+
+interface Pessoa {
+  nome: string; // nome completo, como está no cadastro
+  id: string;
+  ativo: boolean;
+  partes: string[]; // nome sem DE/DA/DO..., normalizado
 }
 
 interface Aba {
@@ -44,6 +52,41 @@ function norm(s: string | number | boolean): string {
 function serial(iso: string): number {
   const p = iso.split("-").map(Number);
   return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(1899, 11, 30)) / 86400000);
+}
+
+const LIGACAO = ["DE", "DA", "DO", "DAS", "DOS", "E"];
+
+function partesDe(nome: string): string[] {
+  return norm(nome)
+    .split(" ")
+    .filter((t) => t !== "" && LIGACAO.indexOf(t) < 0);
+}
+
+// Acha a pessoa no cadastro: 1) pelo ID, 2) pelo nome completo igual, 3) por primeiro + último nome.
+// O SHECard mostra o nome abreviado (primeiro + um sobrenome); o Excel guarda o nome completo.
+function resolver(l: Linha, cad: Pessoa[]): { p?: Pessoa; erro?: string } {
+  const id = String(l.id === undefined || l.id === null ? "" : l.id).trim();
+  if (id) {
+    const porId = cad.filter((x) => x.id === id);
+    if (porId.length === 1) return { p: porId[0] };
+  }
+  const alvo = norm(l.nome);
+  let cand = cad.filter((x) => norm(x.nome) === alvo);
+  if (cand.length === 0) {
+    const pt = partesDe(l.nome);
+    if (pt.length >= 2) {
+      const primeiro = pt[0];
+      const ultimo = pt[pt.length - 1];
+      cand = cad.filter(
+        (x) => x.partes.length >= 2 && x.partes[0] === primeiro && x.partes[x.partes.length - 1] === ultimo
+      );
+    }
+  }
+  if (cand.length === 1) return { p: cand[0] };
+  if (cand.length === 0) return { erro: "nome não encontrado no cadastro" };
+  const ativos = cand.filter((x) => x.ativo);
+  if (ativos.length === 1) return { p: ativos[0] };
+  return { erro: "nome ambíguo no cadastro (" + cand.slice(0, 3).map((x) => x.nome).join(" / ") + ")" };
 }
 
 function acharAba(wb: ExcelScript.Workbook, nome: string): ExcelScript.Worksheet | undefined {
@@ -74,21 +117,32 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
   let iNomeCad = cabCad.indexOf("NOME");
   if (iNomeCad < 0) iNomeCad = cabCad.indexOf("NOME COMPLETO");
   if (iNomeCad < 0) return JSON.stringify({ erro: "Coluna de nome não encontrada no cadastro." });
-  const cadastro: { [chave: string]: string } = {};
+  let iIdCad = cabCad.indexOf("IDFIXO");
+  if (iIdCad < 0) iIdCad = cabCad.indexOf("ID");
+  let iStCad = cabCad.indexOf("STATUS");
+  if (iStCad < 0) iStCad = cabCad.indexOf("STATUS GERAL");
+  const cadastro: Pessoa[] = [];
   tbCad.getRangeBetweenHeaderAndTotal().getValues().forEach((r) => {
     const n = String(r[iNomeCad]).trim();
-    if (n) cadastro[norm(n)] = n;
+    if (!n) return;
+    cadastro.push({
+      nome: n,
+      id: iIdCad >= 0 ? String(r[iIdCad]).trim() : "",
+      ativo: iStCad >= 0 && norm(r[iStCad]) === "ATIVO",
+      partes: partesDe(n),
+    });
   });
 
   // ---- linhas do lote ----
   const abas: { [nome: string]: Aba | null } = {};
 
   for (const l of lote.linhas) {
-    const nomeOk = cadastro[norm(l.nome)];
-    if (!nomeOk) {
-      res.pendentes.push(l.nome + ": nome não encontrado no cadastro");
+    const achou = resolver(l, cadastro);
+    if (!achou.p) {
+      res.pendentes.push(l.nome + ": " + achou.erro);
       continue;
     }
+    const nomeOk = achou.p.nome;
 
     const ws = acharAba(workbook, l.tabela);
     if (!ws || ws.getTables().length === 0) {
