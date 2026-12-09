@@ -1028,7 +1028,7 @@ async function trTrocar(){
     $('trSel').value=ant;try{await intApi({acao:'encerrar'});toast('Turma de '+nm+' encerrada.')}catch(e){toast('Não consegui encerrar a turma anterior: '+e.message,1)}
     $('trSel').value=novo}
   spAt='turma';
-  curTr=novo;intTurmaAtiva=null;intEdit=false;intRes=[];$('intTit').value='';$('intNomes').value='';$('intFonte').value='';intContar();
+  curTr=novo;intFonteTodas=false;intTurmaAtiva=null;intEdit=false;intRes=[];$('intTit').value='';$('intNomes').value='';$('intFonte').value='';intContar();
   trAplicar();intCarregar();if(!ehInteg())trCfgCarregar();slCarregar();
 }
 function spIr(k){spAt=k;trAplicar()}
@@ -1115,18 +1115,26 @@ async function intEditar(v){
   if(v&&intTurmaAtiva){try{const j=await intApi({acao:'resultados',id:intTurmaAtiva.id});$('intTit').value=j.turma.titulo;$('intNomes').value=j.turma.nomes.join('\n');intContar()}catch(e){toast(e.message,1)}}
   intDesenharStatus();
 }
+let intFonteTodas=false;
 async function intPreencherFontes(){
   intFontes=[];
-  lists.forEach((l,i)=>{const ps=pessoasDe(l);if(ps.length)intFontes.push({k:'g'+i,rot:`Gerar listas · Lista ${i+1}: ${l.nome||'sem treinamento'} (${ps.length})`,nomes:ps.map(p=>p.nome)})});
-  try{const j=await gestao('listar',{},curDep);(j.listas||[]).filter(x=>!x.meta.encerrada).forEach(x=>intFontes.push({k:'d'+x.id,id:x.id,rot:`Presença digital · ${x.meta.treinamento||'lista'} ${x.meta.data?x.meta.data.split('-').reverse().join('/'):''} (${x.total})`}))}catch(e){}
+  const nt=ehInteg()?'':nn(trNome()),bate=n=>intFonteTodas||ehInteg()||nn(n||'')===nt;
+  const dm=d=>d?d.split('-').reverse().join('/'):'',quem=g=>g?' · '+g.split(' ')[0]:'';
+  lists.forEach((l,i)=>{const ps=pessoasDe(l);if(ps.length&&bate(l.nome))intFontes.push({k:'g'+i,hid:l.hid,rot:`Esta tela · Lista ${i+1}: ${l.nome||'sem treinamento'} (${ps.length})`,nomes:ps.map(p=>p.nome)})});
+  const ext=[];
+  try{const j=await hist('listar',{},curDep);(j.listas||[]).filter(x=>x.tipo==='fisica').forEach(x=>{if(!bate(x.meta.treinamento)||lists.some(l=>l.hid&&l.hid===x.id))return;ext.push({t:x.meta.criada||x.meta.data||'',f:{k:'f'+x.id,id:x.id,hist:1,rot:`Presença física · ${x.meta.treinamento||'lista'} ${dm(x.meta.data)}${x.meta.horario?' '+x.meta.horario:''}${quem(x.meta.gerador)} (${x.total})`}})})}catch(e){}
+  try{const j=await gestao('listar',{},curDep);(j.listas||[]).forEach(x=>{if(!bate(x.meta.treinamento))return;ext.push({t:x.meta.criada||x.meta.data||'',f:{k:'d'+x.id,id:x.id,rot:`Presença digital · ${x.meta.treinamento||'lista'} ${dm(x.meta.data)}${quem(x.meta.gerador)} (${x.total})`}})})}catch(e){}
+  ext.sort((a,b)=>String(b.t).localeCompare(String(a.t))).forEach(e=>intFontes.push(e.f));
   const s=$('intFonte'),v=s.value;
-  s.innerHTML='<option value="">Sem lista: cada pessoa digita nome e sobrenome</option>'+intFontes.map(f=>`<option value="${f.k}">${esc(f.rot)}</option>`).join('');
+  s.innerHTML='<option value="">Sem lista: cada pessoa digita nome e sobrenome</option>'+intFontes.map(f=>`<option value="${f.k}">${esc(f.rot)}</option>`).join('')+(ehInteg()?'':`<option value="__todas">${intFonteTodas?'↩ Mostrar só listas de '+esc(trNome()):'… mostrar listas de outros treinamentos'}</option>`);
   s.value=intFontes.some(f=>f.k===v)?v:'';
+  if(!intFontes.length&&!ehInteg())s.options[0].textContent='Nenhuma lista de '+trNome()+' criada ainda: cada pessoa digita nome e sobrenome';
 }
 async function intFonte(){
+  if($('intFonte').value==='__todas'){intFonteTodas=!intFonteTodas;$('intFonte').value='';await intPreencherFontes();return}
   const f=intFontes.find(x=>x.k===$('intFonte').value);if(!f){return}
   let nomes=f.nomes;
-  if(!nomes&&f.id){try{const j=await gestao('abrir',{id:f.id},curDep);nomes=j.participantes.map(p=>p.nome)}catch(e){toast(e.message,1);return}}
+  if(!nomes&&f.id){try{const j=f.hist?await hist('abrir',{id:f.id},curDep):await gestao('abrir',{id:f.id},curDep);nomes=j.participantes.map(p=>p.nome)}catch(e){toast(e.message,1);return}}
   const atuais=$('intNomes').value.split('\n').map(normNome).filter(Boolean);
   $('intNomes').value=[...new Set(atuais.concat(nomes))].join('\n');intContar();
   toast(nomes.length+' nome(s) trazidos da lista.');
