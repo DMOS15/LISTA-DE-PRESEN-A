@@ -100,18 +100,18 @@ const TRPROVAS = {
     { q: 'Como deve ser feita a limpeza da sala de inflamáveis?', o: ['Lavando o piso com água', 'Com perfex úmido, descartando os materiais usados no coletor de resíduo perigoso', 'Com mangueira', 'Não é preciso limpar'], c: 1 },
     { q: 'Segundo o treinamento, as substâncias químicas de baixa toxicidade:', o: ['Não causam nenhum dano', 'Também são danosas ao meio ambiente', 'Podem ser descartadas na pia', 'Dispensam rótulo'], c: 1 }
   ]),
-  // PTW · Permissão de Trabalho
+  // PTW · Permissão de Trabalho (versão 2026)
   c9: A('Avaliação PTW', [
-    { q: 'Para que serve a Permissão de Trabalho (PTW)?', o: ['Para evitar acidentes e lesões, garantindo que os riscos de atividades perigosas sejam controlados', 'Para registrar o horário de entrada', 'Para solicitar férias', 'Para autorizar compras'], c: 0 },
-    { q: 'Quem é o Titular da permissão?', o: ['A pessoa que aceita a permissão em nome de todos os usuários', 'Quem apenas observa o trabalho', 'O brigadista', 'O visitante'], c: 0 },
-    { q: 'Quem são os usuários da permissão?', o: ['Os executantes da atividade, que trabalham sob os termos da permissão', 'Somente o supervisor', 'Apenas a equipe de SHE', 'Os visitantes da fábrica'], c: 0 },
-    { q: 'A Permissão de Trabalho tem vias. Qual destas é uma delas?', o: ['Via do Titular (no local de trabalho)', 'Via do almoxarifado', 'Via da portaria', 'Via do refeitório'], c: 0 },
-    { q: 'Qual atividade é de alto risco e exige PTW?', o: ['Trabalho em altura', 'Servir café', 'Conferir e-mails', 'Participar de reunião'], c: 0 },
-    { q: 'Condição mínima para trabalho em altura:', o: ['Trabalhador habilitado na NR-35, cinto paraquedista com 2 talabartes, ponto de ancoragem firme e capacete com jugular', 'Apenas capacete', 'Apenas experiência', 'Luvas e óculos'], c: 0 },
-    { q: 'Quem faz a análise preliminar de riscos antes da autorização?', o: ['O Solicitante, o Responsável pela Área e o Titular, em conjunto', 'Somente o Titular, sozinho', 'Apenas o gerente', 'Ninguém, é opcional'], c: 0 },
-    { q: 'Quem é o Liberador de trabalho a quente?', o: ['Um brigadista', 'O visitante', 'O motorista do caminhão', 'O almoxarife'], c: 0 },
-    { q: 'Ao estender a permissão para outro turno, o Responsável pela Área é responsável:', o: ['Somente pelo período do seu turno', 'Pelos três turnos', 'Apenas pelo turno anterior', 'Por nenhum turno'], c: 0 },
-    { q: 'Com que frequência mínima o solicitante e o responsável pela área devem acompanhar o desempenho de segurança dos terceiros?', o: ['Diária', 'Mensal', 'Anual', 'Só no início do trabalho'], c: 0 }
+    { q: 'Para que serve a Permissão de Trabalho (PTW)?', o: ['Para evitar acidentes e lesões, garantindo que os riscos de atividades perigosas sejam controlados', 'Para registrar o horário de entrada e saída', 'Para solicitar férias', 'Para autorizar compras'], c: 0 },
+    { q: 'Sem nenhuma exceção, a PTW só pode ser emitida:', o: ['Depois da prévia emissão da WLMRA', 'Depois de terminar a atividade', 'Somente à noite', 'Sem nenhum outro documento'], c: 0 },
+    { q: 'Quantas pessoas distintas são necessárias para liberar a atividade na PTW?', o: ['Uma', 'Duas', 'Três: solicitante, responsável da área e titular/executante responsável', 'Cinco'], c: 2 },
+    { q: 'A PTW possui três vias. Quais são?', o: ['Branca (fica na atividade), amarela (responsável da área, nos quadros de PTW) e rosa (com o solicitante)', 'Azul, verde e vermelha, todas na portaria', 'Apenas a branca, com o gerente', 'Branca, amarela e preta, todas com o titular'], c: 0 },
+    { q: 'Quem é o Titular da permissão?', o: ['Quem aceita a permissão em nome de todos os usuários (executante responsável)', 'O visitante da área', 'O brigadista', 'O motorista do caminhão'], c: 0 },
+    { q: 'Quem libera o Trabalho a Quente?', o: ['Um brigadista, que preenche o checklist no verso da PTW', 'Qualquer executante', 'O almoxarife', 'Ninguém, não precisa de liberação'], c: 0 },
+    { q: 'Condição mínima para trabalho em altura:', o: ['Trabalhador habilitado na NR-35, cinto paraquedista com 2 talabartes, ponto de ancoragem firme e capacete com jugular', 'Apenas capacete', 'Apenas experiência na atividade', 'Luvas e óculos'], c: 0 },
+    { q: 'Em trabalho em altura, quantas pessoas devem estar na atividade?', o: ['Duas: o executante e um acompanhante', 'Apenas uma', 'Quatro', 'Nenhuma, basta avisar o supervisor'], c: 0 },
+    { q: 'Sobre a renovação da PTW:', o: ['Pode ser renovada por 7 dias, mas não para Trabalho a Quente e Espaço Confinado, que exigem nova permissão', 'Pode ser renovada sem limite, inclusive para Trabalho a Quente', 'Nunca pode ser renovada', 'Pode ser renovada por 1 ano'], c: 0 },
+    { q: 'Em atividades com terceiros temporários, o BOS no verso da PTW deve ser feito:', o: ['Uma vez por dia', 'Uma vez por mês', 'Somente no início do contrato', 'Não precisa ser feito'], c: 0 }
   ]),
   // WLMRA · Avaliação de Risco de Último Minuto por Escrito
   c10: A('Avaliação WLMRA', [
