@@ -1008,9 +1008,14 @@ function trMontarSel(){
   s.innerHTML='<option value="integracao">Integração básica (Segurança + Meio Ambiente)</option>'+catalog.filter(c=>c.dep===curDep).map(c=>`<option value="c${c.id}">${esc(c.nome)}</option>`).join('');
   s.value=[...s.options].some(o=>o.value===v)?v:'integracao';curTr=s.value;
 }
-function trTrocar(){
+async function trTrocar(){
   if(pcOn)pcEncerrar();
-  curTr=$('trSel').value;intTurmaAtiva=null;intEdit=false;intRes=[];$('intTit').value='';$('intNomes').value='';$('intFonte').value='';intContar();
+  const novo=$('trSel').value;
+  if(intTurmaAtiva&&novo!==curTr){const ant=curTr,nm=trNome();
+    $('trSel').value=ant;try{await intApi({acao:'encerrar'});toast('Turma de '+nm+' encerrada.')}catch(e){toast('Não consegui encerrar a turma anterior: '+e.message,1)}
+    $('trSel').value=novo}
+  spAt='turma';
+  curTr=novo;intTurmaAtiva=null;intEdit=false;intRes=[];$('intTit').value='';$('intNomes').value='';$('intFonte').value='';intContar();
   trAplicar();intCarregar();if(!ehInteg())trCfgCarregar();slCarregar();
 }
 function spIr(k){spAt=k;trAplicar()}
