@@ -14,6 +14,8 @@ const TAB_CAD = { colaborador: process.env.ATU_TAB_CADASTRO_COLAB || 'CADASTRO',
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const normNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 const ENVIADOS = 'atu:enviados';
+const DESCART = 'atu:descartados'; // listas tiradas das pendências (a lista de presença original não é apagada)
+const HIST = 'atu:hist'; // histórico de envios (mais recente primeiro)
 // O SHECard mostra o nome abreviado (primeiro + um sobrenome); o Excel tem o nome completo. O ID (IDFIXO) é igual nas duas bases.
 const SHE_URL = { colaborador: 'https://dmos15.github.io/treinamentos-colaboradores/dados.json', terceiro: 'https://dmos15.github.io/treinamentos-colaboradores/dados_terceiros.json' };
 const cacheIds = {};
@@ -76,15 +78,28 @@ module.exports = async (req, res) => {
 
     if (b.acao === 'listar') {
       const todas = await concluidas();
-      const [deps, env] = await Promise.all([L.getDeps(), L.redis(['HGETALL', ENVIADOS])]);
-      const enviados = L.pares(env), nomeDep = {};
+      const [deps, env, des] = await Promise.all([L.getDeps(), L.redis(['HGETALL', ENVIADOS]), L.redis(['HGETALL', DESCART])]);
+      const enviados = L.pares(env), descartados = L.pares(des), nomeDep = {};
       deps.forEach(d => { nomeDep[d.id] = d.nome; });
       const base = todas.sort((a, c) => String(c.meta.data || '').localeCompare(String(a.meta.data || '')) || (c.meta.criada || 0) - (a.meta.criada || 0)).slice(0, 80);
       const pres = await Promise.all(base.map(x => presentes(x.id, x.tipo)));
       return L.enviar(res, 200, {
         ok: true, email: { ok: !faltando().length, faltando: faltando() },
-        listas: base.map((x, k) => ({ id: x.id, tipo: x.tipo, dep: depDe(x.meta), depNome: nomeDep[depDe(x.meta)] || depDe(x.meta), meta: { treinamento: x.meta.treinamento, data: x.meta.data, turma: x.meta.turma, instrutor: x.meta.instrutor, carga: x.meta.carga }, presentes: pres[k], enviado: L.parse(enviados[x.id]) }))
+        listas: base.map((x, k) => ({ id: x.id, tipo: x.tipo, dep: depDe(x.meta), depNome: nomeDep[depDe(x.meta)] || depDe(x.meta), meta: { treinamento: x.meta.treinamento, data: x.meta.data, turma: x.meta.turma, instrutor: x.meta.instrutor, carga: x.meta.carga }, presentes: pres[k], enviado: L.parse(enviados[x.id]), descartada: L.parse(descartados[x.id]) }))
       });
+    }
+
+    if (b.acao === 'historico') {
+      const itens = (await L.redis(['LRANGE', HIST, 0, 299])) || [];
+      return L.enviar(res, 200, { ok: true, itens: itens.map(s => L.parse(s)).filter(Boolean) });
+    }
+
+    if (b.acao === 'descartar') { // tira da lista de pendentes (ou devolve, com desfazer:true); não apaga a lista de presença
+      const ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(String).filter(i => L.ID_OK.test(i)).slice(0, 200);
+      if (!ids.length) return L.enviar(res, 400, { erro: 'Nenhuma lista informada.' });
+      if (b.desfazer) await L.pipe(ids.map(i => ['HDEL', DESCART, i]));
+      else await L.pipe(ids.map(i => ['HSET', DESCART, i, JSON.stringify({ em: Date.now() })]));
+      return L.enviar(res, 200, { ok: true, qtd: ids.length });
     }
 
     if (b.acao === 'enviar') {
@@ -132,6 +147,9 @@ module.exports = async (req, res) => {
       });
       const reg = { em: Date.now(), lote: loteId, destino, tabela, qtd: nomes.length };
       await L.redis(['HSET', ENVIADOS, id, JSON.stringify(reg)]);
+      await L.redis(['HDEL', DESCART, id]);
+      await L.redis(['LPUSH', HIST, JSON.stringify({ ...reg, id, tipo, treinamento: v.TREINAMENTO, data: m.data, dep: depDe(m), reenvio: !!jaEnv })]);
+      await L.redis(['LTRIM', HIST, 0, 299]);
       return L.enviar(res, 200, { ok: true, enviado: reg });
     }
     return L.enviar(res, 400, { erro: 'Ação inválida' });

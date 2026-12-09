@@ -645,10 +645,11 @@ table.noxl .xcol{display:none}
   </div>
   <div id="atuPan" style="display:none">
     <div class="status" id="atuEmail"></div>
-    <div class="hfil"><input type="search" id="atuBusca" placeholder="Buscar treinamento ou departamento..." oninput="atuRender()"><button class="small on" id="atuFP" onclick="atuFiltro('pend')">Pendentes <span id="atuNP"></span></button><button class="small" id="atuFT" onclick="atuFiltro('todas')">Todas</button></div>
-    <div class="tw" style="max-height:340px"><table><thead><tr><th>Data</th><th>Treinamento</th><th>Departamento</th><th>Lista</th><th>Presentes</th><th>Situação</th><th></th></tr></thead><tbody id="atuBody"></tbody></table></div>
+    <div class="hfil"><input type="search" id="atuBusca" placeholder="Buscar treinamento ou departamento..." oninput="atuRender()"><button class="small on" id="atuFP" onclick="atuFiltro('pend')">Pendentes <span id="atuNP"></span></button><button class="small" id="atuFT" onclick="atuFiltro('todas')">Todas</button><button class="small" id="atuFD" onclick="atuFiltro('desc')">Descartadas <span id="atuND"></span></button><button class="small" id="atuFH" onclick="atuFiltro('hist')">Histórico de envios</button><button class="small" id="atuDescTudo" onclick="atuDescartarVisiveis()" style="display:none" title="Tira da lista de pendentes todas as que estão na tela. A lista de presença continua guardada.">Descartar todas as pendentes</button></div>
+    <div class="tw" style="max-height:340px" id="atuTW"><table><thead><tr><th>Data</th><th>Treinamento</th><th>Departamento</th><th>Lista</th><th>Presentes</th><th>Situação</th><th></th></tr></thead><tbody id="atuBody"></tbody></table></div>
+    <div class="tw" style="max-height:340px;display:none" id="atuHW"><table><thead><tr><th>Enviado em</th><th>Treinamento</th><th>Data da lista</th><th>Destino · aba</th><th>Pessoas</th><th>Lote</th><th></th></tr></thead><tbody id="atuHBody"></tbody></table></div>
     <div id="atuForm"></div>
-    <p class="hint">Só aparecem listas <b>concluídas</b> (física com foto conferida, ou digital encerrada). O envio manda um e-mail com o lote e o Power Automate acrescenta as linhas no Excel: nunca apaga nem troca linha. Quem já tinha o treinamento fica como <b>RECICLADO</b> (histórico) e o novo entra como <b>APROVADO</b>. O nome precisa ser igual ao do cadastro do Excel; o que não bater volta como pendência no e-mail de resultado.</p>
+    <p class="hint">Só aparecem listas <b>concluídas</b> (física com foto conferida, ou digital encerrada). O envio manda um e-mail com o lote e o Power Automate acrescenta as linhas no Excel: nunca apaga nem troca linha. Quem já tinha o treinamento fica como <b>RECICLADO</b> (histórico) e o novo entra como <b>APROVADO</b>. O que não achar o nome no cadastro do Excel volta como pendência no e-mail de resultado. <b>Descartar</b> só tira a lista das pendências (ela continua guardada e dá para restaurar); <b>Reenviar</b> manda de novo uma lista já enviada (pessoas que já estão no Excel com a mesma data são ignoradas). Em <b>Histórico de envios</b> ficam todos os envios.</p>
   </div>
 </section>
 </div>
@@ -2479,11 +2480,42 @@ load();setPH('gerar');updateSync();syncRemote();syncInstr();syncDeps();cadRender
 /* ---------- Atualização dos Excel (PIN mestre) ---------- */
 var pinAtu='',atuListas=[],atuSel=null;
 var atuF='pend',atuT=0;
-function atuFiltro(f){atuF=f;$('atuFP').classList.toggle('on',f==='pend');$('atuFT').classList.toggle('on',f==='todas');atuRender()}
+var atuHist=null;
+function atuFiltro(f){atuF=f;['P:pend','T:todas','D:desc','H:hist'].forEach(x=>{const [b,v]=x.split(':');$('atuF'+b).classList.toggle('on',f===v)});
+  $('atuTW').style.display=f==='hist'?'none':'';$('atuHW').style.display=f==='hist'?'':'none';
+  if(f==='hist')atuHistCarregar();else atuRender()}
+async function atuHistCarregar(){
+  $('atuHBody').innerHTML='<tr><td colspan="7" class="empty">Carregando...</td></tr>';
+  try{const j=await atuApi({acao:'historico'});atuHist=j.itens||[]}catch(e){atuHist=[];toast(e.message,1)}
+  atuHistRender();
+}
+function atuHistRender(){
+  const q=nn($('atuBusca')?$('atuBusca').value:'');
+  const v=(atuHist||[]).filter(h=>!q||nn((h.treinamento||'')+' '+(h.tabela||'')).includes(q));
+  $('atuHBody').innerHTML=v.length?v.map(h=>{const i=atuListas.findIndex(l=>l.id===h.id);
+    return `<tr><td>${esc(new Date(h.em).toLocaleString('pt-BR'))}${h.reenvio?' <span class="hint">(reenvio)</span>':''}</td><td>${esc(h.treinamento||'')}</td><td>${esc(fmtDate(h.data||''))}</td><td>${h.destino==='terceiro'?'Terceiros':'Colaboradores'} · ${esc(h.tabela||'')}</td><td>${h.qtd||''}</td><td><span class="hint">${esc(String(h.lote||'').slice(-12))}</span></td><td>${i>=0?`<button class="small" onclick="atuReenviar(${i})">Reenviar</button>`:'<span class="hint" title="A lista não está entre as 80 mais recentes">—</span>'}</td></tr>`}).join(''):'<tr><td colspan="7" class="empty">'+(atuHist&&atuHist.length?'Nada encontrado.':'Nenhum envio registrado ainda. Os próximos envios aparecem aqui.')+'</td></tr>';
+}
+async function atuDescartar(i,desfazer){
+  const l=atuListas[i];if(!l)return;
+  if(!desfazer&&!confirm('Descartar "'+(l.meta.treinamento||'')+'" de '+fmtDate(l.meta.data||'')+' das pendências?\n\nA lista de presença continua guardada; ela só deixa de aparecer como pendente. Dá para restaurar em "Descartadas".'))return;
+  try{await atuApi({acao:'descartar',id:l.id,desfazer:!!desfazer});toast(desfazer?'Lista restaurada nas pendências.':'Lista descartada das pendências.');await atuCarregar(true);if($('atuForm'))$('atuForm').innerHTML=''}catch(e){toast(e.message,1)}
+}
+async function atuDescartarVisiveis(){
+  const q=nn($('atuBusca')?$('atuBusca').value:'');
+  const vis=atuListas.filter(l=>!l.enviado&&!l.descartada&&(!q||nn(l.meta.treinamento+' '+l.depNome).includes(q)));
+  if(!vis.length)return;
+  if(!confirm('Descartar '+vis.length+' lista(s) pendente(s) que estão na tela?\n\nAs listas de presença continuam guardadas; só deixam de aparecer como pendentes. Dá para restaurar em "Descartadas".'))return;
+  try{await atuApi({acao:'descartar',ids:vis.map(l=>l.id)});toast(vis.length+' lista(s) descartada(s).');await atuCarregar(true)}catch(e){toast(e.message,1)}
+}
+function atuReenviar(i){
+  atuRevisar(i);
+  const c=$('atuRe');if(c)c.checked=true;
+  const f=$('atuForm');if(f&&f.scrollIntoView)f.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
 setInterval(()=>{if(pinAtu&&Date.now()-atuT>20*60*1000){atuSair();toast('Área de atualização bloqueada por inatividade.')}},60000);
 document.addEventListener('click',e=>{if(pinAtu&&e.target.closest&&e.target.closest('#v-atu'))atuT=Date.now()});
 function atuAbrir(){if(!pinAtu){$('atuLock').style.display='';$('atuPan').style.display='none';$('atuRec').style.display=$('atuBlq').style.display='none';setTimeout(()=>{try{$('atuPinIn').focus()}catch(e){}},50)}}
-function atuSair(msg){pinAtu='';atuListas=[];atuSel=null;if(!$('atuLock'))return;$('atuLock').style.display='';$('atuPan').style.display='none';$('atuRec').style.display=$('atuBlq').style.display='none';$('atuPinIn').value='';$('atuForm').innerHTML='';if(msg===true)toast('Área bloqueada.')}
+function atuSair(msg){pinAtu='';atuListas=[];atuHist=null;atuSel=null;if(!$('atuLock'))return;$('atuLock').style.display='';$('atuPan').style.display='none';$('atuRec').style.display=$('atuBlq').style.display='none';$('atuPinIn').value='';$('atuForm').innerHTML='';if(msg===true)toast('Área bloqueada.')}
 async function atuApi(corpo){
   let r,j={};
   try{r=await fetch('api/atualizar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pinAtu,...corpo})});j=await r.json().catch(()=>({}))}
@@ -2506,10 +2538,16 @@ async function atuCarregar(primeira){
   atuRender();if(!primeira)toast('Lista atualizada.');
 }
 function atuRender(){
-  const np=atuListas.filter(l=>!l.enviado).length;$('atuNP').textContent=np?'('+np+')':'';
+  const pend=l=>!l.enviado&&!l.descartada;
+  const np=atuListas.filter(pend).length,nd=atuListas.filter(l=>l.descartada&&!l.enviado).length;
+  $('atuNP').textContent=np?'('+np+')':'';$('atuND').textContent=nd?'('+nd+')':'';
+  if(atuF==='hist'){atuHistRender();return}
   const q=nn($('atuBusca')?$('atuBusca').value:'');
-  const vis=atuListas.map((l,i)=>[l,i]).filter(([l])=>(atuF==='todas'||!l.enviado)&&(!q||nn(l.meta.treinamento+' '+l.depNome).includes(q)));
-  $('atuBody').innerHTML=vis.length?vis.map(([l,i])=>`<tr><td>${esc(fmtDate(l.meta.data||''))}</td><td>${esc(l.meta.treinamento||'')}</td><td>${esc(l.depNome)}</td><td>${l.tipo==='digital'?'Digital':'Física'}</td><td>${l.presentes.length}</td><td>${l.enviado?`<span class="ok">Enviada em ${esc(new Date(l.enviado.em).toLocaleDateString('pt-BR'))} (${esc(l.enviado.tabela)})</span>`:'<span class="pend">Pendente</span>'}</td><td><button class="small ${l.enviado?'':'primary'}" onclick="atuRevisar(${i})">${l.enviado?'Ver':'Revisar e enviar'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">'+(atuListas.length?(atuF==='pend'?'Tudo enviado: nenhuma lista pendente.':'Nada encontrado.'):'Nenhuma lista concluída ainda.')+'</td></tr>';
+  const vis=atuListas.map((l,i)=>[l,i]).filter(([l])=>(atuF==='todas'||(atuF==='desc'?(l.descartada&&!l.enviado):pend(l)))&&(!q||nn(l.meta.treinamento+' '+l.depNome).includes(q)));
+  $('atuDescTudo').style.display=atuF==='pend'&&vis.length>1?'':'none';
+  const sit=l=>l.enviado?`<span class="ok">Enviada em ${esc(new Date(l.enviado.em).toLocaleDateString('pt-BR'))} (${esc(l.enviado.tabela)})</span>`:l.descartada?'<span class="hint">Descartada</span>':'<span class="pend">Pendente</span>';
+  const acao=(l,i)=>l.enviado?`<button class="small" onclick="atuRevisar(${i})">Ver</button> <button class="small" onclick="atuReenviar(${i})">Reenviar</button>`:l.descartada?`<button class="small" onclick="atuDescartar(${i},true)">Restaurar</button>`:`<button class="small primary" onclick="atuRevisar(${i})">Revisar e enviar</button> <button class="small" onclick="atuDescartar(${i})" title="Tira das pendências; a lista de presença continua guardada">Descartar</button>`;
+  $('atuBody').innerHTML=vis.length?vis.map(([l,i])=>`<tr><td>${esc(fmtDate(l.meta.data||''))}</td><td>${esc(l.meta.treinamento||'')}</td><td>${esc(l.depNome)}</td><td>${l.tipo==='digital'?'Digital':'Física'}</td><td>${l.presentes.length}</td><td>${sit(l)}</td><td style="white-space:nowrap">${acao(l,i)}</td></tr>`).join(''):'<tr><td colspan="7" class="empty">'+(atuListas.length?(atuF==='pend'?'Nenhuma lista pendente.':atuF==='desc'?'Nenhuma lista descartada.':'Nada encontrado.'):'Nenhuma lista concluída ainda.')+'</td></tr>';
 }
 function atuMemo(l,dest){try{return JSON.parse(localStorage.getItem('atu-extra')||'{}')[nn(l.meta.treinamento)+'|'+dest]||{}}catch(e){return{}}}
 function atuMemoSalvar(l,dest,o){try{const m=JSON.parse(localStorage.getItem('atu-extra')||'{}');m[nn(l.meta.treinamento)+'|'+dest]=o;localStorage.setItem('atu-extra',JSON.stringify(m))}catch(e){}}
