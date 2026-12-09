@@ -112,6 +112,32 @@ const TRPROVAS = {
     { q: 'Quem é o Liberador de trabalho a quente?', o: ['Um brigadista', 'O visitante', 'O motorista do caminhão', 'O almoxarife'], c: 0 },
     { q: 'Ao estender a permissão para outro turno, o Responsável pela Área é responsável:', o: ['Somente pelo período do seu turno', 'Pelos três turnos', 'Apenas pelo turno anterior', 'Por nenhum turno'], c: 0 },
     { q: 'Com que frequência mínima o solicitante e o responsável pela área devem acompanhar o desempenho de segurança dos terceiros?', o: ['Diária', 'Mensal', 'Anual', 'Só no início do trabalho'], c: 0 }
+  ]),
+  // WLMRA · Avaliação de Risco de Último Minuto por Escrito
+  c10: A('Avaliação WLMRA', [
+    { q: 'O que significa WLMRA?', o: ['Avaliação de Risco de Último Minuto por Escrito (Written Last Minute Risk Assessment)', 'Lista de Materiais e Riscos da Área', 'Autorização de Trabalho em Altura', 'Plano de Resgate de Emergência'], c: 0 },
+    { q: 'Em qual situação a WLMRA é necessária?', o: ['Em atividades não rotineiras, sem Instrução de Trabalho, ou de alto risco', 'Somente em atividades administrativas', 'Apenas em visitas de clientes', 'Somente à noite'], c: 0 },
+    { q: 'Uma atividade é considerada não rotineira quando é executada:', o: ['Menos do que 4 vezes por ano', 'Todos os dias', 'Mais de 20 vezes por ano', 'Somente por terceiros'], c: 0 },
+    { q: 'Quantas pessoas distintas são necessárias para a liberação da atividade na WLMRA?', o: ['Uma', 'Duas', 'Três: solicitante, responsável da área e titular/executante responsável', 'Quatro'], c: 2 },
+    { q: 'As funções de solicitante, responsável da área e titular podem ser exercidas pela mesma pessoa?', o: ['Sim, para ganhar tempo', 'Não, é obrigatório que sejam pessoas diferentes', 'Sim, em atividades rápidas', 'Sim, no terceiro turno'], c: 1 },
+    { q: 'A WLMRA possui duas vias. Como elas são usadas?', o: ['A branca permanece na atividade e a amarela fica com o responsável da área, afixada nos quadros de PTW', 'As duas ficam guardadas na gaveta', 'A branca vai para a portaria e a amarela para o RH', 'Só existe uma via'], c: 0 },
+    { q: 'Qual é a validade da WLMRA?', o: ['No dia da liberação, até o final do dia', 'Uma semana', 'Um mês', 'Um ano'], c: 0 },
+    { q: 'Quando a WLMRA deve ser realizada?', o: ['Antes do início das atividades, e uma nova se as condições de trabalho mudarem', 'Depois de terminar a atividade', 'Só uma vez por mês', 'Apenas se der algum problema'], c: 0 },
+    { q: 'Você respondeu "SIM" para uma das perguntas impeditivas da WLMRA. O que fazer?', o: ['Iniciar a atividade com cuidado', 'Não iniciar a atividade até que o risco seja eliminado ou controlado', 'Pedir para o colega assinar', 'Ignorar a pergunta'], c: 1 },
+    { q: 'Onde devem ser declaradas as ferramentas elétricas portáteis e extensões usadas na atividade?', o: ['No verso da WLMRA', 'Em uma planilha da portaria', 'Não precisam ser declaradas', 'Em um e-mail ao final do dia'], c: 0 }
+  ]),
+  // LOTOTO · Bloqueio, Etiquetagem e Teste
+  c11: A('Avaliação LOTOTO', [
+    { q: 'O que significa LOTOTO?', o: ['Lock Out (bloqueio), Tag Out (etiquetagem) e Try Out (teste)', 'Limpar, organizar, testar e operar', 'Liberar, ocupar, trabalhar e orientar', 'Lista de ocorrências do turno'], c: 0 },
+    { q: 'Por que é necessário realizar o LOTOTO?', o: ['Para trabalhar em ambiente seguro, controlando os perigos de energia: equipamentos bloqueados, etiquetados e testados antes das intervenções', 'Para aumentar a produção da máquina', 'Para economizar energia', 'Apenas para cumprir uma formalidade interna'], c: 0 },
+    { q: 'O LOTOTO previne principalmente:', o: ['Start-up ou movimento não intencional da máquina e descarga não intencional de energia perigosa', 'Falta de matéria-prima', 'Atrasos na entrega', 'Ruído no ambiente'], c: 0 },
+    { q: 'Quais são os principais dispositivos de bloqueio?', o: ['Cadeados e bloqueios auxiliares', 'Fita adesiva e cordas', 'Apenas cartazes', 'Botões de emergência'], c: 0 },
+    { q: 'O que é desenergização?', o: ['Desconectar e isolar um sistema de uma fonte de energia, para prevenir a descarga dessa energia', 'Desligar as luzes da área', 'Reduzir a velocidade da máquina', 'Trocar peças desgastadas'], c: 0 },
+    { q: 'O que é o Mapa de LOTOTO?', o: ['Um mapa com todas as fontes de energia e seus respectivos pontos de bloqueio', 'Um mapa de rotas de evacuação', 'Um mapa de estoque', 'Uma lista de funcionários'], c: 0 },
+    { q: 'Na etiquetagem (Tag Out), a etiqueta deve conter:', o: ['O nome da pessoa autorizada que afixou a etiqueta e bloqueou o sistema, e seu contato', 'Apenas a data de fabricação', 'O nome do gerente da planta', 'Nenhuma informação'], c: 0 },
+    { q: 'O que fazer no teste (Try Out)?', o: ['Após bloquear e etiquetar, reiniciar o equipamento e verificar se não há energia residual, garantindo que não haja riscos para as pessoas ao redor', 'Pular essa etapa quando há pressa', 'Remover o cadeado para ver se funciona', 'Pedir a um colega que fique perto da máquina'], c: 0 },
+    { q: 'O que caracteriza o Modo 1 do LOTOTO?', o: ['Trabalhar com o corpo entre a máquina e a proteção, de forma que o corpo impede o reinício da máquina', 'Trabalhar totalmente fora da máquina', 'Intervenção sem nenhum bloqueio', 'Qualquer atividade, a critério do operador'], c: 0 },
+    { q: 'O Modo 4 (intervenção sem bloqueio total das energias) é permitido:', o: ['Somente para manutentores, com o preenchimento de JUMP, WLMRA e PTW', 'Para qualquer operador', 'Sem nenhum documento', 'Somente para visitantes'], c: 0 }
   ])
 };
 module.exports = { TRPROVAS };
