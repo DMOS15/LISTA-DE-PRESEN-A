@@ -84,7 +84,8 @@ module.exports = async (req, res) => {
       if (jaEnv && !b.reenviar && !b.simular) return L.enviar(res, 409, { erro: 'Esta lista já foi enviada em ' + new Date(jaEnv.em).toLocaleDateString('pt-BR') + '. Marque "enviar de novo" para repetir (linhas repetidas são ignoradas pelo Excel).', jaEnviado: jaEnv });
 
       const excl = new Set((Array.isArray(b.excluir) ? b.excluir : []).map(normNome));
-      const nomes = (await presentes(id, tipo)).filter(n => !excl.has(normNome(n)));
+      const vistosN = new Set();
+      const nomes = (await presentes(id, tipo)).filter(n => { const k = normNome(n); if (excl.has(k) || vistosN.has(k)) return false; vistosN.add(k); return true; }); // sem nomes repetidos no lote
       if (!nomes.length) return L.enviar(res, 400, { erro: 'Nenhum presente para enviar.' });
 
       const v = { INSTRUTOR: L.txt(b.instrutor != null ? b.instrutor : m.instrutor, 80).toUpperCase(), TREINAMENTO: L.txt(b.nomeExcel || m.treinamento, 120).toUpperCase(), VALIDADE: validade };
