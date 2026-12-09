@@ -28,13 +28,15 @@ body.cheia #dica{display:none}
 <div id="dica" onclick="cheia()">Clique aqui (ou pressione F) para a tela cheia</div>
 <script>
 const $=id=>document.getElementById(id);
-const src=n=>'onboarding/s'+String(n).padStart(2,'0')+'.jpg';
+let base='onboarding/';
+const src=n=>base+'s'+String(n).padStart(2,'0')+'.jpg';
 let ch=null;
 function cheia(){const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e).catch(()=>{})}
 document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('cheia',!!document.fullscreenElement));
 document.addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')cheia()});
 document.addEventListener('dblclick',()=>document.fullscreenElement?document.exitFullscreen():cheia());
 function mostrar(m){
+  if(m.base)base=m.base;
   $('espera').style.display='none';const i=$('img');i.style.display='block';i.src=src(m.slide);
   [m.slide+1,m.slide+2].forEach(n=>{if(n<=m.n){const x=new Image();x.src=src(n)}});
   const p=$('placar');if(m.placar){$('pa').textContent=m.placar.a;$('pb').textContent=m.placar.b;p.style.display='block'}else p.style.display='none';

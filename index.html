@@ -976,10 +976,20 @@ const nomeOk=x=>normNome(x).split(' ').filter(w=>w.length>=2).length>=2;
 
 
 /* ---------- Integração (onboarding): apresentação + avaliações ---------- */
-const SL_N=52,SL_QR={33:'seg',52:'amb'},SL_SEC=n=>n>=34?34:1;
+const SL_INT={n:52,qr:{33:'seg',52:'amb'},sec:n=>n>=34?34:1};
+let SL_N=52,SL_QR=SL_INT.qr,SL_SEC=SL_INT.sec,slBase='onboarding/',slTem=true;
 let curTr='integracao',spAt='turma',trCfg={},slAt=1,pinInt='',intDados=null,intTurmaAtiva=null,intRes=[],tInt=null,tPlacar=null,intEdit=false,intFontes=[];
 try{pinInt=sessionStorage.getItem('pin-int')||''}catch(e){}
-const slSrc=n=>'onboarding/s'+String(n).padStart(2,'0')+'.jpg';
+const slSrc=n=>slBase+'s'+String(n).padStart(2,'0')+'.jpg';
+/* slides de cada treinamento: onboarding/ (integração) ou treinamentos/<cN>/ com slides.json {n, qr:[n]} */
+async function slCarregar(){
+  if(ehInteg()){SL_N=SL_INT.n;SL_QR=SL_INT.qr;SL_SEC=SL_INT.sec;slBase='onboarding/';slTem=true}
+  else{
+    let j=null;try{const r=await fetch('treinamentos/'+curTr+'/slides.json',{cache:'no-cache'});if(r.ok)j=await r.json()}catch(e){}
+    if(j&&j.n>0){SL_N=j.n;SL_QR={};(j.qr||[]).forEach(q=>SL_QR[q]='av');SL_SEC=()=>0;slBase='treinamentos/'+curTr+'/';slTem=true}else slTem=false;
+  }
+  $('slThumbs').innerHTML='';slAt=1;document.querySelector('.slsec').style.display=ehInteg()?'':'none';trAplicar();if(slTem)slDesenhar();
+}
 async function intApi(corpo){
   let r,j={};
   try{r=await fetch('api/prova',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pinInt,dep:curDep,treino:curTr==='integracao'?'':curTr,...corpo})});j=await r.json().catch(()=>({}))}
@@ -1001,7 +1011,7 @@ function trMontarSel(){
 function trTrocar(){
   if(pcOn)pcEncerrar();
   curTr=$('trSel').value;intTurmaAtiva=null;intEdit=false;intRes=[];$('intTit').value='';$('intNomes').value='';$('intFonte').value='';intContar();
-  trAplicar();intCarregar();if(!ehInteg())trCfgCarregar();else slDesenhar();
+  trAplicar();intCarregar();if(!ehInteg())trCfgCarregar();slCarregar();
 }
 function spIr(k){spAt=k;trAplicar()}
 function trAplicar(){
@@ -1010,7 +1020,7 @@ function trAplicar(){
   document.querySelector('#trSub [data-sp="video"]').style.display=integ?'none':'';
   document.querySelectorAll('#trSub [data-sp]').forEach(b=>b.classList.toggle('on',b.dataset.sp===spAt));
   $('sp-turma').style.display=spAt==='turma'?'':'none';
-  $('sp-apres').style.display=spAt==='apres'&&integ?'':'none';$('sp-apres2').style.display=spAt==='apres'&&!integ?'':'none';
+  $('sp-apres').style.display=spAt==='apres'&&slTem?'':'none';$('sp-apres2').style.display=spAt==='apres'&&!slTem?'':'none';
   $('sp-video').style.display=spAt==='video'&&!integ?'':'none';$('sp-res').style.display=spAt==='res'?'':'none';
   const n=trNome();$('trTurmaH').textContent='Turma · '+n;$('trResH').textContent='Avaliação e resultados';
   $('trLink').textContent=trProvaUrl().replace(/^https?:\/\//,'');$('trSemProva').style.display=integ?'none':'';
@@ -1164,7 +1174,7 @@ async function pcPlateia(reabrir){
   }catch(e){}
   setTimeout(pcEnviar,600);
 }
-function pcEnviar(){if(pcCh&&pcOn)pcCh.postMessage({t:'state',slide:slAt,n:SL_N,placar:pcPlac})}
+function pcEnviar(){if(pcCh&&pcOn)pcCh.postMessage({t:'state',slide:slAt,n:SL_N,base:slBase,placar:pcPlac})}
 function pcDesenhar(){
   $('pcImg').src=slSrc(slAt);$('pcNext').src=slAt<SL_N?slSrc(slAt+1):'';$('pcNext').style.visibility=slAt<SL_N?'':'hidden';
   $('pcCnt').textContent=slAt+' / '+SL_N;

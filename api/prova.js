@@ -6,6 +6,7 @@
 //        integ:ts = ids recentes. Sem turma aberta, o resultado vai para o grupo do dia (id "d" + AAAAMMDD).
 const L = require('./_lib');
 const { PROVAS } = require('./_provas');
+const { TRPROVAS } = require('./_provas_tr');
 
 const VIDA = 400 * 86400;            // guarda por ~13 meses
 const T_ID = /^([a-z2-7]{16}|d\d{8})$/;
@@ -39,11 +40,12 @@ module.exports = async (req, res) => {
       const t = id ? await getTurma(id, P) : null;
       const ps = {};
       const cfg = (!ehInteg && L.parse(await L.redis(['GET', P + ':cfg']))) || {};
+      if (!ehInteg && TRPROVAS[b.treino]) ps.av = { titulo: TRPROVAS[b.treino].titulo, minimo: TRPROVAS[b.treino].minimo, perguntas: TRPROVAS[b.treino].perguntas.map(x => ({ q: x.q, o: x.o })) };
       if (ehInteg) Object.entries(PROVAS).forEach(([k, p]) => { ps[k] = { titulo: p.titulo, minimo: p.minimo, perguntas: p.perguntas.map(x => ({ q: x.q, o: x.o })) }; });
       return L.enviar(res, 200, { ok: true, turma: t ? turmaPub(t) : null, provas: ps, treino: ehInteg ? { nome: 'Integração básica' } : { nome: cfg.nome || 'Treinamento' } });
     }
     if (acao === 'enviar') {
-      const p = ehInteg ? PROVAS[b.prova] : null;
+      const p = ehInteg ? PROVAS[b.prova] : (b.prova === 'av' ? TRPROVAS[b.treino] : null);
       if (!p) return L.enviar(res, 400, { erro: 'Avaliação inválida.' });
       const nome = L.nomeNorm(b.nome);
       if (!L.nomeOk(nome)) return L.enviar(res, 400, { erro: 'Informe nome e sobrenome.' });

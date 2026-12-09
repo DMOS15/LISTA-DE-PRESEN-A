@@ -145,7 +145,7 @@ const nomeOk=x=>norm(x).split(' ').filter(w=>w.length>=2).length>=2;
 const LET='ABCDEFGH';
 const TRN=/^c\d{1,6}$/.test(new URLSearchParams(location.search).get('t')||'')?new URLSearchParams(location.search).get('t'):'';
 let pend='',D=null,turma=null,nome='',prova='',ordem=[],resp=[],pos=0,feitas={};
-const qs=new URLSearchParams(location.search),pIni=['seg','amb'].includes(qs.get('p'))?qs.get('p'):'';
+const qs=new URLSearchParams(location.search),pIni=TRN?'av':(['seg','amb'].includes(qs.get('p'))?qs.get('p'):'');
 const K=()=>'prova-nome-'+(TRN||'i')+'-'+(turma?turma.id:'dia');
 function tela(id){['load','fatal','tNome','tConf','tEscolha','tQ','tRes'].forEach(t=>$(t).classList.toggle('oculto',t!==id));window.scrollTo({top:0})}
 function embaralhar(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
