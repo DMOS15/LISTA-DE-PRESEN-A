@@ -1937,12 +1937,17 @@ function nomeSalvar(){
 function nomeMostrar(){$('euNome').textContent=quemSou()?quemSou().split(' ')[0]:'—'}
 nomeMostrar();if(!quemSou())nomeAbrir();
 // agrupa: pessoa -> dia -> listas (cada item: {g:gerador, d:data, h:html})
-function agruparHtml(itens,aberto){
+// Grupos (quem gerou › dia) lembram se estavam abertos ou fechados: a atualização automática não fecha mais nada
+const grpAberto=new Map();
+function grpToggle(el){grpAberto.set(el.dataset.gk,el.open)}
+function agruparHtml(itens,aberto,pref){
+  pref=pref||'';
   const por={};itens.forEach(x=>{const g=x.g||'SEM IDENTIFICAÇÃO';(por[g]=por[g]||{})[x.d||'']=(por[g][x.d||'']||[]).concat(x.h)});
-  const eu=quemSou();
+  const eu=quemSou(),ng=Object.keys(por).length;
+  const st=(k,padrao)=>grpAberto.has(k)?grpAberto.get(k):padrao;
   return Object.keys(por).sort((a,b)=>(b===eu)-(a===eu)||a.localeCompare(b,'pt-BR')).map(g=>{
-    const dias=Object.keys(por[g]).sort().reverse(),tot=dias.reduce((n,d)=>n+por[g][d].length,0);
-    return `<details class="gp"${g===eu||Object.keys(por).length===1?' open':''}><summary>${esc(g)}<span class="n">${tot} lista(s)</span></summary>`+dias.map((d,k)=>`<details class="gd"${k===0?' open':''}><summary>${d?fmtDate(d):'Sem data'}<span class="n">${por[g][d].length} lista(s)</span></summary><div class="gl">${por[g][d].join('')}</div></details>`).join('')+'</details>'}).join('');
+    const dias=Object.keys(por[g]).sort().reverse(),tot=dias.reduce((n,d)=>n+por[g][d].length,0),kg=pref+'|'+g;
+    return `<details class="gp" data-gk="${esc(kg)}" ontoggle="grpToggle(this)"${st(kg,g===eu||ng===1)?' open':''}><summary>${esc(g)}<span class="n">${tot} lista(s)</span></summary>`+dias.map((d,k)=>{const kd=kg+'|'+d;return `<details class="gd" data-gk="${esc(kd)}" ontoggle="grpToggle(this)"${st(kd,k===0)?' open':''}><summary>${d?fmtDate(d):'Sem data'}<span class="n">${por[g][d].length} lista(s)</span></summary><div class="gl">${por[g][d].join('')}</div></details>`}).join('')+'</details>'}).join('');
 }
 /* ---------- abrir lista digital a partir de uma lista ---------- */
 function metaDeLista(L){const v=valsDaLista(L);return{treinamento:v.treinamento,data:$('data').value,turma:v.turma,local:v.local,horario:v.horario,carga:v.carga,instrutor:v.instrutor,extra:v.extra,conteudo:v.conteudo,modelo:modeloAtual()==='novo'?'novo':'',gerador:quemSou()}}
@@ -2100,7 +2105,7 @@ function renderHist(){
         <button class="small danger" onclick="excluirH('${x.id}')">Excluir</button>`:`
         <button class="small" onclick="abrirDig('${x.id}')">Participantes</button>
         <button class="small" onclick="pdfSessao('${x.id}')">PDF assinado</button>`}</div></div>`;return{g:m.gerador,d:m.data,h:h}});
-  box.innerHTML=fis0?agruparHtml(cards):cards.map(c=>c.h).join('');
+  box.innerHTML=fis0?agruparHtml(cards,null,'fis'):cards.map(c=>c.h).join('');
 }
 // ===== Backup em ZIP: ANO / MÊS / "AAAA-MM-DD - Treinamento.pdf" (ZIP sem compressão, feito aqui mesmo; PDF já é comprimido) =====
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
