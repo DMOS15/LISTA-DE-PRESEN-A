@@ -139,13 +139,13 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
   const cabCadBruto = tbCad.getHeaderRowRange().getValues()[0];
   const cabCad: string[] = [];
   for (let i = 0; i < cabCadBruto.length; i++) cabCad.push(norm(cabCadBruto[i]));
-  let iNomeCad = cabCad.indexOf("NOME");
-  if (iNomeCad < 0) iNomeCad = cabCad.indexOf("NOME COMPLETO");
+  let iNomeCad = cabCad.indexOf(norm("NOME"));
+  if (iNomeCad < 0) iNomeCad = cabCad.indexOf(norm("NOME COMPLETO"));
   if (iNomeCad < 0) return JSON.stringify({ erro: "Coluna de nome não encontrada no cadastro." });
-  let iIdCad = cabCad.indexOf("IDFIXO");
-  if (iIdCad < 0) iIdCad = cabCad.indexOf("ID");
-  let iStCad = cabCad.indexOf("STATUS");
-  if (iStCad < 0) iStCad = cabCad.indexOf("STATUS GERAL");
+  let iIdCad = cabCad.indexOf(norm("IDFIXO"));
+  if (iIdCad < 0) iIdCad = cabCad.indexOf(norm("ID"));
+  let iStCad = cabCad.indexOf(norm("STATUS"));
+  if (iStCad < 0) iStCad = cabCad.indexOf(norm("STATUS GERAL"));
   const cadastro: Pessoa[] = [];
   const linhasCad = tbCad.getRangeBetweenHeaderAndTotal().getValues();
   for (let i = 0; i < linhasCad.length; i++) {
@@ -194,9 +194,9 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
     }
 
     const cab = aba.cab;
-    const iNome = cab.indexOf("NOME");
-    const iData = cab.indexOf("TREINADO EM");
-    const iCond = cab.indexOf("CONDIÇÃO");
+    const iNome = cab.indexOf(norm("NOME"));
+    const iData = cab.indexOf(norm("TREINADO EM"));
+    const iCond = cab.indexOf(norm("CONDIÇÃO"));
     if (iNome < 0 || iData < 0 || iCond < 0) {
       res.pendentes.push(l.nome + ": colunas NOME/TREINADO EM/CONDIÇÃO não encontradas em " + chaveAba);
       continue;
@@ -228,7 +228,7 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
     const nova = modeloVals.slice();
     const trocar: { [col: number]: string | number } = {};
     const marcar = (cabNome: string, valor: string | number) => {
-      const j = cab.indexOf(cabNome);
+      const j = cab.indexOf(norm(cabNome));
       if (j >= 0) { trocar[j] = valor; nova[j] = valor; }
     };
     marcar("NOME", nomeOk);
@@ -241,13 +241,13 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
       if (v[c] !== undefined && String(v[c]) !== "") marcar(c, v[c]);
     });
     const tNovo = norm(String(v["TREINAMENTO"] || l.treinamento || ""));
-    const iTrein = cab.indexOf("TREINAMENTO");
+    const iTrein = cab.indexOf(norm("TREINAMENTO"));
     if (iTrein >= 0 && tNovo) {
       const tAntigo = norm(modeloVals[iTrein]);
       const mesmo = tAntigo !== "" && (tAntigo.indexOf(tNovo) >= 0 || tNovo.indexOf(tAntigo) >= 0);
       if (!mesmo) marcar("TREINAMENTO", String(v["TREINAMENTO"] || l.treinamento));
     }
-    const iLink = cab.indexOf("LINK");
+    const iLink = cab.indexOf(norm("LINK"));
     if (iLink >= 0) { trocar[iLink] = ""; nova[iLink] = ""; }
 
     // ---- registros anteriores viram RECICLADO (antes de mexer na tabela) ----
