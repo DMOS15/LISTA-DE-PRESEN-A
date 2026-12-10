@@ -33,7 +33,9 @@ header.top img{height:40px;display:block}
 header.top .t{border-left:1px solid var(--latte);padding-left:18px;min-width:0}
 header.top h1{margin:0;font-size:24px;line-height:1.05}
 header.top p{margin:1px 0 0;font-size:12px;color:var(--ink2);letter-spacing:.02em}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.chips{display:flex;gap:6px;flex-wrap:nowrap;margin-left:auto}
+@media(max-width:1600px){.chips .chip:nth-child(n+4){display:none}}
+header.top p{white-space:nowrap}
 .chip{display:inline-flex;align-items:center;gap:5px;background:var(--crema);border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-size:12px;font-weight:700;white-space:nowrap;transition:background .2s}
 .chip b{color:var(--doppio);font-variant-numeric:tabular-nums}
 .chip.warn{background:var(--doppio);color:var(--flat);border-color:var(--doppio)}
@@ -377,7 +379,8 @@ nav.tabs button .dot+.lk{margin-left:6px}
 .filt input[type=search]{flex:1;min-width:200px;width:auto}
 .filt label.ck{display:flex;align-items:center;gap:6px;font-variant:normal;letter-spacing:0;font-weight:600;font-size:13px;cursor:pointer}
 table.noxl .xcol{display:none}
-@media(max-width:960px){.depsw{margin-left:auto;padding:3px 4px 3px 8px}.depsw label{display:none}.depsw select{min-width:0;max-width:150px}}
+@media(max-width:960px){.depsw{margin-left:auto;padding:3px 4px 3px 8px}.depsw label{display:none}.depsw select{min-width:0;max-width:150px}#portal-geral-btn{bottom:80px!important}}
+@media(max-width:480px){.depsw{padding:2px;flex-shrink:1;min-width:0}.depsw select{max-width:112px;padding-right:26px}}
 /* ---------- celular e tablet ---------- */
 @media(max-width:960px){
   :root{--top:58px}
@@ -1647,7 +1650,9 @@ function load(){
     const s=JSON.parse(localStorage.getItem(KS)||'null');
     if(s&&Array.isArray(s.lists)&&s.lists.length){
       $('preGeral').checked=s.pre!=null?!!s.pre:s.lists.some(l=>l.pre);
-      $('data').value=s.data||'';$('turma').value=s.turma||'';turmaManual=s.turmaManual!=null?!!s.turmaManual:!!s.turma;autoTurma();$('modelo').value=s.modelo==='novo'?'novo':MODELO_PADRAO;$('local').value=s.local||'';$('inicio').value=s.inicio||'08:00';
+      const hojeL=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+      const velha=!s.data||s.data<hojeL; // rascunho de outro dia: a data volta para hoje (e a turma recalcula)
+      $('data').value=velha?hojeL:s.data;$('turma').value=velha&&!s.turmaManual?'':(s.turma||'');turmaManual=s.turmaManual!=null?!!s.turmaManual:!!s.turma;autoTurma();$('modelo').value=s.modelo==='novo'?'novo':MODELO_PADRAO;$('local').value=s.local||'';$('inicio').value=s.inicio||'08:00';
       lists=s.lists.map(l=>{const o={...newList(),...l};o.pre=preAtual();if(!l.dep||!deps.some(d=>d.id===l.dep))o.dep=deps.some(d=>d.id==='xi')?'xi':curDep;if(!Array.isArray(l.pessoas))o.pessoas=padRows(parseNomes(l.nomes).map(p=>({...p,on:true})));else padRows(o.pessoas,1);delete o.nomes;return o});reconcileInstr();
       lists.forEach(l=>{if(l.tid!=null){const t=catalog.find(x=>x.id===l.tid);if(!t){l.tid=null;l.nome='';l.carga=null}else l.nome=t.nome}});
       $('qty').value=lists.length;renderLists();updateChips();return;
