@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
     if (!tok || !t || !igual(t, tok)) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).send('Not found'); }
     const lim = Date.now() - 7 * 86400000;
     const itens = ((await L.redis(['LRANGE', 'atu:feed', 0, 29])) || []).map(s => L.parse(s)).filter(x => x && x.em > lim && x.lote);
-    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Lista de presença - lotes</title><link>https://lista-de-presen-a-vert.vercel.app/</link><description>Lotes para o Excel de treinamentos</description>'
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Lista de presença - lotes</title><link>https://lista-de-presen-a-vert.vercel.app/</link><description>Lotes para o Excel de treinamentos</description><ttl>1</ttl>'
       + itens.map(x => '<item><title>' + esc('[LISTA-PRESENCA] ' + x.loteId) + '</title><guid isPermaLink="false">' + esc(x.loteId) + '</guid><link>https://lista-de-presen-a-vert.vercel.app/#' + esc(x.loteId) + '</link><pubDate>' + new Date(x.em).toUTCString() + '</pubDate><description>' + Buffer.from(JSON.stringify(x.lote), 'utf8').toString('base64') + '</description></item>').join('')
       + '</channel></rss>';
     res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
