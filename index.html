@@ -77,6 +77,7 @@ section.card,.card{background:var(--paper);border:1px solid var(--line);padding:
 .sh .hint{margin:0}
 .sh label{margin:0}
 .grid{display:grid;gap:14px 16px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+@media(min-width:700px){.grid .w2{grid-column:span 2}}
 .full{grid-column:1/-1}
 
 /* ---------- formulário ---------- */
@@ -390,7 +391,7 @@ table.noxl .xcol{display:none}
   header.top p{display:none}
   .chips{display:none}
   .shell{display:block}
-  aside.side{position:sticky;top:var(--top);height:auto;z-index:35;padding:6px 8px;flex-direction:row;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;box-shadow:0 2px 8px rgba(63,58,49,.15)}
+  aside.side{position:sticky;top:var(--top);height:auto;z-index:35;padding:6px 8px;flex-direction:row;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;box-shadow:0 2px 8px rgba(63,58,49,.15);-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
   aside.side::-webkit-scrollbar{display:none}
   .side .grp,.side .foot{display:none}
   nav.tabs{flex-direction:row;padding:0;gap:4px}
@@ -505,7 +506,7 @@ table.noxl .xcol{display:none}
 <section class="card">
   <div class="sh"><span class="num">2</span><h2>Resultado</h2><span class="hint" id="sheCount" style="margin:0 0 0 auto"></span></div>
   <div id="sheRes"></div>
-  <div class="pgt"><button class="primary" onclick="sheCriarLista()">Criar lista de presença com os marcados</button><span class="hint" style="margin:0">A lista é criada em <b>Gerar listas</b>, já com nomes e cargos. Lá você informa data, instrutor e horário e imprime ou abre a assinatura digital.</span></div>
+  <div class="pgt"><button class="primary" id="sheCriar" onclick="sheCriarLista()" disabled title="Marque pelo menos uma pessoa no resultado">Criar lista de presença com os marcados</button><span class="hint" style="margin:0">A lista é criada em <b>Gerar listas</b>, já com nomes e cargos. Lá você informa data, instrutor e horário e imprime ou abre a assinatura digital.</span></div>
 </section>
 </div>
 <div class="view" id="v-int" style="display:none">
@@ -631,7 +632,7 @@ table.noxl .xcol{display:none}
       <button class="primary" onclick="addDep()">+ Adicionar</button>
     </div>
   </div>
-  <p class="hint">O PIN do departamento abre o <b>Histórico</b> daquele departamento (Gerar listas, Presença digital, Presença física e Cadastros não pedem PIN). Departamento sem PIN próprio abre o Histórico só com o PIN mestre. Com o quadro liberado, você também pode excluir vários treinamentos ou instrutores de uma vez e desfazer publicações. O PIN mestre é o <b>GESTAO_PIN</b> do Vercel e abre todos os departamentos.</p>
+  <p class="hint">O PIN do departamento abre o <b>Histórico</b> daquele departamento (Gerar listas, Presença digital, Presença física e Cadastros não pedem PIN). Departamento sem PIN próprio abre o Histórico só com o PIN mestre. Com o quadro liberado, você também pode excluir vários treinamentos ou instrutores de uma vez e desfazer publicações. O <b>PIN mestre</b> fica com a equipe SHE e abre todos os departamentos.</p>
 </section>
 
 </div>
@@ -1331,9 +1332,10 @@ function sheDesenhar(){
   if(!sheRows.length){box.innerHTML='<p class="empty">Ninguém encontrado com esses filtros.</p>';$('sheCount').textContent='';return}
   box.innerHTML='<div class="tw"><table class="pg"><thead><tr><th class="ck"><input type="checkbox" id="sheAll" aria-label="Marcar ou desmarcar todos"'+(sheRows.every(r=>sheSel.has(r.nome))?' checked':'')+' onchange="sheTodos(this.checked)"></th><th>Nome</th><th>Cargo</th><th>Área / empresa</th><th>Situação</th></tr></thead><tbody>'+
     sheRows.map((r,k)=>`<tr class="${r.st==='VENCIDO'?'inv':''}"><td class="ck"><input type="checkbox" data-k="${k}"${sheSel.has(r.nome)?' checked':''} onchange="sheMarca(${k},this.checked)"></td><td style="padding:6px 8px">${esc(r.nome)}${r.terc?' <span class="tag">terceiro</span>':''}</td><td style="padding:6px 8px">${esc(r.cargo)}</td><td style="padding:6px 8px">${esc(r.area)}</td><td style="padding:6px 8px">${sheSit(r)}</td></tr>`).join('')+'</tbody></table></div>';
-  $('sheCount').innerHTML=`<b>${sheSel.size}</b> de ${sheRows.length} marcados`;
+  $('sheCount').innerHTML=`<b>${sheSel.size}</b> de ${sheRows.length} marcados`;sheBtn();
 }
-function sheMarca(k,v){const n=sheRows[k].nome;v?sheSel.add(n):sheSel.delete(n);$('sheCount').innerHTML=`<b>${sheSel.size}</b> de ${sheRows.length} marcados`;const a=$('sheAll');if(a)a.checked=sheRows.every(r=>sheSel.has(r.nome))}
+function sheBtn(){const b=$('sheCriar');if(b)b.disabled=!sheSel.size}
+function sheMarca(k,v){const n=sheRows[k].nome;v?sheSel.add(n):sheSel.delete(n);$('sheCount').innerHTML=`<b>${sheSel.size}</b> de ${sheRows.length} marcados`;const a=$('sheAll');if(a)a.checked=sheRows.every(r=>sheSel.has(r.nome));sheBtn()}
 function sheTodos(v){sheRows.forEach(r=>v?sheSel.add(r.nome):sheSel.delete(r.nome));sheDesenhar()}
 function sheCriarLista(){
   const t=catalog.find(x=>String(x.id)===$('sheTid').value),sel=sheRows.filter(r=>sheSel.has(r.nome));
@@ -1508,7 +1510,7 @@ function renderLists(){
       <div class="full"><label>Treinamento</label><select data-f="tid">${optsHtml(l.tid,l.dep)}</select></div>
       <div><label>Carga horária (h)</label><input data-f="carga" inputmode="decimal" value="${l.carga==null?'':fmtNum(l.carga)}" placeholder="auto"></div>
       <div><label>Horário</label><div class="time"><input type="time" data-f="inicio" value="${l.inicio}"><span class="to">às</span><span class="end" data-f="fim">--:--</span></div></div>
-      <div><label>Instrutor</label><select data-f="instr">${instrOpts(l)}</select></div>
+      <div class="w2"><label>Instrutor</label><select data-f="instr">${instrOpts(l)}</select></div>
       <div class="full"><label>Conteúdo adicional</label><textarea data-f="extra" rows="1" placeholder="Opcional">${esc(l.extra)}</textarea></div>
       <div class="full nomes" data-f="nomesbox" style="${l.pre?'':'display:none'}"><label>Participantes <span class="cnt" data-f="cnt"></span></label>
         ${gridHtml(l)}
@@ -1822,7 +1824,7 @@ const PH={
   hist:['Restrito · com PIN','Histórico','Listas concluídas e encerradas, registros por pessoa, backup em PDF e planilha.'],
   atu:['Restrito · PIN mestre','Atualização dos Excel','Envie as presenças confirmadas para os Excel de treinamentos obrigatórios.']};
 function setPH(t){const h=PH[t]||PH.gerar;$('phE').textContent=h[0];$('phT').textContent=h[1];$('phD').textContent=h[2];document.title=h[1]+' · Lista de Presença'}
-function showTab(t){
+function showTab(t){setTimeout(()=>{const b=document.querySelector('aside.side .tabs button.on');if(b&&innerWidth<=960&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'center'})},0);
   aba=t;setPH(t);setTimeout(()=>{const b=document.querySelector('nav.tabs button.on');if(b&&window.innerWidth<960)b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})},0);const dg=(t==='digital'||t==='hist'||t==='fis');
   $('v-gerar').style.display=t==='gerar'?'':'none';$('bar').style.display=t==='gerar'?'':'none';
   $('v-she').style.display=t==='she'?'':'none';$('tabS').classList.toggle('on',t==='she');if(t==='she'){shePreencher();sheBuscar(false)}
