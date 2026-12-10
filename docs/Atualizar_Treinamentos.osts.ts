@@ -33,11 +33,10 @@ interface Pessoa {
   partes: string[]; // nome sem DE/DA/DO..., normalizado
 }
 
+// Só dados (o Office Scripts não deixa guardar objetos da API em variáveis de objeto)
 interface Aba {
-  tabela: ExcelScript.Table;
   cab: string[];
   vals: (string | number | boolean)[][];
-  modelo: ExcelScript.Range; // última linha original da tabela
 }
 
 function norm(s: string | number | boolean): string {
@@ -134,7 +133,7 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
   });
 
   // ---- linhas do lote ----
-  const abas: { [nome: string]: Aba | null } = {};
+  const abas: { [nome: string]: Aba } = {};
 
   for (const l of lote.linhas) {
     const achou = resolver(l, cadastro);
@@ -149,23 +148,16 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
       res.pendentes.push(l.nome + ": aba/tabela não encontrada (" + l.tabela + ")");
       continue;
     }
+    const tabela = ws.getTables()[0];
     const chaveAba = ws.getName();
-    if (abas[chaveAba] === undefined) {
-      const tabela = ws.getTables()[0];
-      const corpo = tabela.getRangeBetweenHeaderAndTotal();
-      const vals = corpo.getValues();
-      abas[chaveAba] =
-        vals.length === 0
-          ? null
-          : {
-              tabela: tabela,
-              cab: tabela.getHeaderRowRange().getValues()[0].map((h) => norm(h)),
-              vals: vals,
-              modelo: corpo.getLastRow(),
-            };
+    if (!abas[chaveAba]) {
+      abas[chaveAba] = {
+        cab: tabela.getHeaderRowRange().getValues()[0].map((h) => norm(h)),
+        vals: tabela.getRowCount() > 0 ? tabela.getRangeBetweenHeaderAndTotal().getValues() : [],
+      };
     }
     const aba = abas[chaveAba];
-    if (!aba) {
+    if (aba.vals.length === 0) {
       res.pendentes.push(l.nome + ": tabela " + chaveAba + " está vazia (preencha a 1ª linha à mão)");
       continue;
     }
@@ -184,69 +176,72 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
     const anteriores: number[] = [];
     let jaTem = false;
     let temMaisNovo = false;
-    aba.vals.forEach((r, k) => {
-      if (norm(r[iNome]) !== alvo) return;
+    for (let k = 0; k < aba.vals.length; k++) {
+      const r = aba.vals[k];
+      if (norm(r[iNome]) !== alvo) continue;
       const d = Number(r[iData]);
       if (d === dataNova) jaTem = true;
       if (norm(r[iCond]) === "APROVADO") {
         if (d > dataNova) temMaisNovo = true;
         else if (d < dataNova) anteriores.push(k);
       }
-    });
+    }
     if (jaTem) {
       res.duplicadas++;
       continue;
     }
 
-    // ---- nova linha ----
-    const corpoAtual = aba.tabela.getRangeBetweenHeaderAndTotal();
-    const novaLinha = aba.tabela.addRow(-1, cab.map(() => "")).getRange();
-    novaLinha.copyFrom(aba.modelo, ExcelScript.RangeCopyType.all);
-
+    // ---- valores que mudam na linha nova ----
     const modeloVals = aba.vals[aba.vals.length - 1];
     const v = l.valores || {};
     const nova = modeloVals.slice();
-    const por = (cabNome: string, valor: string | number) => {
+    const trocar: { [col: number]: string | number } = {};
+    const marcar = (cabNome: string, valor: string | number) => {
       const j = cab.indexOf(cabNome);
-      if (j < 0) return;
-      novaLinha.getCell(0, j).setValue(valor);
-      nova[j] = valor;
+      if (j >= 0) { trocar[j] = valor; nova[j] = valor; }
     };
-
-    por("NOME", nomeOk);
-    por("TREINADO EM", dataNova);
-    por("CONDIÇÃO", temMaisNovo ? "RECICLADO" : "APROVADO");
-    if (v["INSTRUTOR"] !== undefined && String(v["INSTRUTOR"]) !== "") por("INSTRUTOR", v["INSTRUTOR"]);
-    if (v["VALIDADE"] !== undefined) por("VALIDADE", v["VALIDADE"]);
-    if (v["CARGA HORARIA"] !== undefined) por("CARGA HORARIA", v["CARGA HORARIA"]);
-    // extras opcionais (se o site mandou): sobrescrevem o que veio copiado da linha modelo
+    marcar("NOME", nomeOk);
+    marcar("TREINADO EM", dataNova);
+    marcar("CONDIÇÃO", temMaisNovo ? "RECICLADO" : "APROVADO");
+    if (v["INSTRUTOR"] !== undefined && String(v["INSTRUTOR"]) !== "") marcar("INSTRUTOR", v["INSTRUTOR"]);
+    if (v["VALIDADE"] !== undefined) marcar("VALIDADE", v["VALIDADE"]);
+    if (v["CARGA HORARIA"] !== undefined) marcar("CARGA HORARIA", v["CARGA HORARIA"]);
     ["ORIGEM", "FORNECEDOR", "TIPO", "CATEGORIA", "SUBCATEGORIA", "MULTIPLICADOR"].forEach((c) => {
-      if (v[c] !== undefined && String(v[c]) !== "") por(c, v[c]);
+      if (v[c] !== undefined && String(v[c]) !== "") marcar(c, v[c]);
     });
-    // mantém o nome do treinamento já usado na aba, quando for o mesmo treinamento
     const tNovo = norm(String(v["TREINAMENTO"] || l.treinamento || ""));
     const iTrein = cab.indexOf("TREINAMENTO");
     if (iTrein >= 0 && tNovo) {
       const tAntigo = norm(modeloVals[iTrein]);
-      const mesmo = tAntigo && (tAntigo.indexOf(tNovo) >= 0 || tNovo.indexOf(tAntigo) >= 0);
-      if (!mesmo) por("TREINAMENTO", String(v["TREINAMENTO"] || l.treinamento));
+      const mesmo = tAntigo !== "" && (tAntigo.indexOf(tNovo) >= 0 || tNovo.indexOf(tAntigo) >= 0);
+      if (!mesmo) marcar("TREINAMENTO", String(v["TREINAMENTO"] || l.treinamento));
     }
-    // o LINK da linha modelo não vale para a linha nova
     const iLink = cab.indexOf("LINK");
-    if (iLink >= 0) {
-      const c = novaLinha.getCell(0, iLink);
-      c.clear(ExcelScript.ClearApplyTo.contents);
-      c.clear(ExcelScript.ClearApplyTo.hyperlinks);
-      nova[iLink] = "";
-    }
+    if (iLink >= 0) { trocar[iLink] = ""; nova[iLink] = ""; }
 
-    // ---- registros anteriores viram RECICLADO ----
-    if (!temMaisNovo) {
-      anteriores.forEach((k) => {
-        corpoAtual.getCell(k, iCond).setValue("RECICLADO");
+    // ---- registros anteriores viram RECICLADO (antes de mexer na tabela) ----
+    if (!temMaisNovo && anteriores.length) {
+      const corpoAntes = tabela.getRangeBetweenHeaderAndTotal();
+      for (const k of anteriores) {
+        corpoAntes.getCell(k, iCond).setValue("RECICLADO");
         aba.vals[k][iCond] = "RECICLADO";
         res.recicladas++;
-      });
+      }
+    }
+
+    // ---- acrescenta a linha: copia a última (fórmulas e formato) e troca só os campos acima ----
+    const ultima = tabela.getRangeBetweenHeaderAndTotal().getLastRow();
+    tabela.addRow(-1, cab.map(() => ""));
+    const novaLinha = tabela.getRangeBetweenHeaderAndTotal().getLastRow();
+    novaLinha.copyFrom(ultima, ExcelScript.RangeCopyType.all, false, false);
+    for (const col of Object.keys(trocar)) {
+      const j = Number(col);
+      if (j === iLink) {
+        novaLinha.getCell(0, j).clear(ExcelScript.ClearApplyTo.contents);
+        novaLinha.getCell(0, j).clear(ExcelScript.ClearApplyTo.hyperlinks);
+      } else {
+        novaLinha.getCell(0, j).setValue(trocar[j]);
+      }
     }
 
     aba.vals.push(nova);
