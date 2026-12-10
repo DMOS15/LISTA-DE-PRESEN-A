@@ -240,12 +240,9 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
     ["ORIGEM", "FORNECEDOR", "TIPO", "CATEGORIA", "SUBCATEGORIA", "MULTIPLICADOR"].forEach((c) => {
       if (v[c] !== undefined && String(v[c]) !== "") marcar(c, v[c]);
     });
-    const tNovo = norm(String(v["TREINAMENTO"] || l.treinamento || ""));
-    const iTrein = cab.indexOf(norm("TREINAMENTO"));
-    if (iTrein >= 0 && tNovo) {
-      const tAntigo = norm(modeloVals[iTrein]);
-      const mesmo = tAntigo !== "" && (tAntigo.indexOf(tNovo) >= 0 || tNovo.indexOf(tAntigo) >= 0);
-      if (!mesmo) marcar("TREINAMENTO", String(v["TREINAMENTO"] || l.treinamento));
+    // TREINAMENTO: mantém o nome que a aba já usa (copiado da última linha); cada aba é um treinamento só.
+    if (cab.indexOf(norm("TREINAMENTO")) >= 0 && String(modeloVals[cab.indexOf(norm("TREINAMENTO"))]).trim() === "") {
+      marcar("TREINAMENTO", String(v["TREINAMENTO"] || l.treinamento || ""));
     }
     const iLink = cab.indexOf(norm("LINK"));
     if (iLink >= 0) { trocar[iLink] = ""; nova[iLink] = ""; }
