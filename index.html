@@ -2336,7 +2336,7 @@ async function analisarFoto(src,nPre,manual){
       const n=r>=np?medirCelula(g,w,h,H,COLN[0],COLN[1],top,bot):{f:0};
       linhas.push({k:r,ass:a.f,carg:c.f,nome:n.f,rA:a.rect,rC:c.rect})}
     // imagem anotada (conferência visual): contorno de cada célula de assinatura
-    const an=document.createElement('canvas');an.width=w;an.height=h;const ax=an.getContext('2d');ax.drawImage(cv,0,0);
+    const an=document.createElement('canvas');an.width=w;an.height=h;const ax=an.getContext('2d');ax.drawImage(cv,0,0);cv.width=cv.height=0;
     return{ok:true,linhas,H,w,h,ax,an};
   }catch(e){return{ok:false,msg:'Não consegui analisar a foto ('+e.message+'). Confira manualmente.'}}
 }
@@ -2446,17 +2446,26 @@ async function excluirH(id){
   try{await hist('excluir',{id});lists.forEach(l=>{if(l.hid===id)l.hid=null});save();toast('Lista excluída do histórico.');loadHist(true)}catch(e){toast(e.message,1)}
 }
 // foto: reduz para JPEG de até ~1600 px (cabe no limite do servidor)
-function reduzirFoto(file,max=1600,q=.72){
-  return new Promise((ok,err)=>{
-    const im=new Image(),u=URL.createObjectURL(file);
-    im.onload=()=>{
-      let w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
-      const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
-      let qq=q,d=c.toDataURL('image/jpeg',qq);while(d.length>650000&&qq>.35){qq-=.1;d=c.toDataURL('image/jpeg',qq)}
-      URL.revokeObjectURL(u);d.length>690000?err(new Error('Foto muito grande. Aproxime menos ou use melhor enquadramento.')):ok(d);
-    };
-    im.onerror=()=>{URL.revokeObjectURL(u);err(new Error('Não foi possível ler a foto.'))};im.src=u;
-  });
+// Reduz a foto sem abrir a imagem inteira na memória (celulares com pouca RAM travavam com fotos de 12 MP+).
+async function fotoLeve(file,max,q){
+  let src=null,w=0,h=0,fechar=()=>{};
+  try{
+    const meta=await createImageBitmap(file);w=meta.width;h=meta.height;meta.close&&meta.close();
+    const k=Math.min(1,max/Math.max(w,h));w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
+    src=await createImageBitmap(file,{resizeWidth:w,resizeHeight:h,resizeQuality:'high'});fechar=()=>{try{src.close()}catch(e){}};
+  }catch(e){
+    src=await new Promise((ok,err)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);err(new Error('Não foi possível ler a foto.'))};im.src=u});
+    w=src.naturalWidth;h=src.naturalHeight;const k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+  }
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(src,0,0,w,h);fechar();
+  let qq=q,d=c.toDataURL('image/jpeg',qq);while(d.length>650000&&qq>.35){qq-=.1;d=c.toDataURL('image/jpeg',qq)}
+  c.width=c.height=0; // libera a memória do canvas na hora
+  return d;
+}
+async function reduzirFoto(file,max=1600,q=.72){
+  const d=await fotoLeve(file,max,q);
+  if(d.length>690000)throw new Error('Foto muito grande. Aproxime menos ou use melhor enquadramento.');
+  return d;
 }
 let fotoAlvo='';
 function fotoAqui(id){fotoAlvo=id;$('fotoIn').value='';$('fotoIn').click()}
