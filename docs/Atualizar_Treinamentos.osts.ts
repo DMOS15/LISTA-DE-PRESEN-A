@@ -88,11 +88,35 @@ function resolver(l: Linha, cad: Pessoa[]): { p?: Pessoa; erro?: string } {
   return { erro: "nome ambíguo no cadastro (" + cand.slice(0, 3).map((x) => x.nome).join(" / ") + ")" };
 }
 
+// Acha a aba pelo nome. Aceita abreviação: "MANUSEIO DE PRODUTO QUIMICO" acha "MANUSEIO PROD. QUIM."
+// (cada palavra da aba é o começo da palavra pedida, ignorando DE/DA/DO e pontos). Só usa se houver uma única aba assim.
+// Sem .find/.map em objetos do Excel: o Office Scripts não aceita (erro "findAsync is not a function").
+function palavrasAba(nome: string): string[] {
+  const out: string[] = [];
+  const ps = norm(String(nome).replace(/[.\-_]/g, " ")).split(" ");
+  for (let i = 0; i < ps.length; i++) if (ps[i] !== "" && LIGACAO.indexOf(ps[i]) < 0) out.push(ps[i]);
+  return out;
+}
 function acharAba(wb: ExcelScript.Workbook, nome: string): ExcelScript.Worksheet | undefined {
   const direta = wb.getWorksheet(nome);
   if (direta) return direta;
   const alvo = norm(nome);
-  return wb.getWorksheets().find((w) => norm(w.getName()) === alvo);
+  const pedido = palavrasAba(nome);
+  const abas = wb.getWorksheets();
+  let achada: ExcelScript.Worksheet | undefined = undefined;
+  let parecidas = 0;
+  for (let i = 0; i < abas.length; i++) {
+    const nm = abas[i].getName();
+    if (norm(nm) === alvo) return abas[i];
+    const pa = palavrasAba(nm);
+    if (pa.length !== pedido.length || pa.length === 0) continue;
+    let ok = true;
+    for (let k = 0; k < pa.length; k++) {
+      if (pedido[k].indexOf(pa[k]) !== 0 && pa[k].indexOf(pedido[k]) !== 0) { ok = false; break; }
+    }
+    if (ok) { parecidas++; achada = abas[i]; }
+  }
+  return parecidas === 1 ? achada : undefined;
 }
 
 function main(workbook: ExcelScript.Workbook, loteJson: string): string {
@@ -112,7 +136,9 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
     return JSON.stringify({ erro: "Aba de cadastro não encontrada: " + nomeCad });
   }
   const tbCad = wsCad.getTables()[0];
-  const cabCad = tbCad.getHeaderRowRange().getValues()[0].map((h) => norm(h));
+  const cabCadBruto = tbCad.getHeaderRowRange().getValues()[0];
+  const cabCad: string[] = [];
+  for (let i = 0; i < cabCadBruto.length; i++) cabCad.push(norm(cabCadBruto[i]));
   let iNomeCad = cabCad.indexOf("NOME");
   if (iNomeCad < 0) iNomeCad = cabCad.indexOf("NOME COMPLETO");
   if (iNomeCad < 0) return JSON.stringify({ erro: "Coluna de nome não encontrada no cadastro." });
@@ -121,16 +147,18 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
   let iStCad = cabCad.indexOf("STATUS");
   if (iStCad < 0) iStCad = cabCad.indexOf("STATUS GERAL");
   const cadastro: Pessoa[] = [];
-  tbCad.getRangeBetweenHeaderAndTotal().getValues().forEach((r) => {
+  const linhasCad = tbCad.getRangeBetweenHeaderAndTotal().getValues();
+  for (let i = 0; i < linhasCad.length; i++) {
+    const r = linhasCad[i];
     const n = String(r[iNomeCad]).trim();
-    if (!n) return;
+    if (!n) continue;
     cadastro.push({
       nome: n,
       id: iIdCad >= 0 ? String(r[iIdCad]).trim() : "",
       ativo: iStCad >= 0 && norm(r[iStCad]) === "ATIVO",
       partes: partesDe(n),
     });
-  });
+  }
 
   // ---- linhas do lote ----
   const abas: { [nome: string]: Aba } = {};
@@ -151,8 +179,11 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
     const tabela = ws.getTables()[0];
     const chaveAba = ws.getName();
     if (!abas[chaveAba]) {
+      const cabBruto = tabela.getHeaderRowRange().getValues()[0];
+      const cabN: string[] = [];
+      for (let i = 0; i < cabBruto.length; i++) cabN.push(norm(cabBruto[i]));
       abas[chaveAba] = {
-        cab: tabela.getHeaderRowRange().getValues()[0].map((h) => norm(h)),
+        cab: cabN,
         vals: tabela.getRowCount() > 0 ? tabela.getRangeBetweenHeaderAndTotal().getValues() : [],
       };
     }
@@ -231,7 +262,9 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
 
     // ---- acrescenta a linha: copia a última (fórmulas e formato) e troca só os campos acima ----
     const ultima = tabela.getRangeBetweenHeaderAndTotal().getLastRow();
-    tabela.addRow(-1, cab.map(() => ""));
+    const vazia: string[] = [];
+    for (let i = 0; i < cab.length; i++) vazia.push("");
+    tabela.addRow(-1, vazia);
     const novaLinha = tabela.getRangeBetweenHeaderAndTotal().getLastRow();
     novaLinha.copyFrom(ultima, ExcelScript.RangeCopyType.all, false, false);
     for (const col of Object.keys(trocar)) {
