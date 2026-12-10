@@ -19,7 +19,7 @@ async function chamarWebhook(url, lote) {
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
   try {
     const corpo = {
-      type: 'message', loteId: lote.loteId, lote64: Buffer.from(JSON.stringify(lote), 'utf8').toString('base64'),
+      type: 'message', loteId: lote.loteId, summary: Buffer.from(JSON.stringify(lote), 'utf8').toString('base64'), // o fluxo lê triggerBody()?['summary']
       attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: { type: 'AdaptiveCard', version: '1.4', body: [{ type: 'TextBlock', text: 'Lote ' + lote.loteId }] } }]
     };
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctl.signal });
