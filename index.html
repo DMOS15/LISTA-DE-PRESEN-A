@@ -649,7 +649,7 @@ table.noxl .xcol{display:none}
     <div class="tw" style="max-height:340px" id="atuTW"><table><thead><tr><th>Data</th><th>Treinamento</th><th>Departamento</th><th>Lista</th><th>Presentes</th><th>Situação</th><th></th></tr></thead><tbody id="atuBody"></tbody></table></div>
     <div class="tw" style="max-height:340px;display:none" id="atuHW"><table><thead><tr><th>Enviado em</th><th>Treinamento</th><th>Data da lista</th><th>Destino · aba</th><th>Pessoas</th><th>Lote</th><th></th></tr></thead><tbody id="atuHBody"></tbody></table></div>
     <div id="atuForm"></div>
-    <p class="hint">Só aparecem listas <b>concluídas</b> (física com foto conferida, ou digital encerrada). O envio manda um e-mail com o lote e o Power Automate acrescenta as linhas no Excel: nunca apaga nem troca linha. Quem já tinha o treinamento fica como <b>RECICLADO</b> (histórico) e o novo entra como <b>APROVADO</b>. O que não achar o nome no cadastro do Excel volta como pendência no e-mail de resultado. <b>Descartar</b> só tira a lista das pendências (ela continua guardada e dá para restaurar); <b>Reenviar</b> manda de novo uma lista já enviada (pessoas que já estão no Excel com a mesma data são ignoradas). Em <b>Histórico de envios</b> ficam todos os envios.</p>
+    <p class="hint">Só aparecem listas <b>concluídas</b> (física com foto conferida, ou digital encerrada). O envio coloca o lote no feed e o Power Automate acrescenta as linhas no Excel: nunca apaga nem troca linha. Quem já tinha o treinamento fica como <b>RECICLADO</b> (histórico) e o novo entra como <b>APROVADO</b>. O que não achar o nome no cadastro do Excel volta como pendência no e-mail de resultado. <b>Descartar</b> só tira a lista das pendências (ela continua guardada e dá para restaurar); <b>Reenviar</b> manda de novo uma lista já enviada (pessoas que já estão no Excel com a mesma data são ignoradas). Em <b>Histórico de envios</b> ficam todos os envios.</p>
   </div>
 </section>
 </div>
@@ -2533,8 +2533,8 @@ async function atuLiberar(){
 }
 async function atuCarregar(primeira){
   const j=await atuApi({acao:'listar'});atuListas=j.listas||[];
-  const eok=j.email&&j.email.ok;$('atuEmail').className='status'+(eok?'':' warn');
-  $('atuEmail').innerHTML='<span class="d"></span>'+(eok?'<span>Envio automático ativo: cada envio vira um e-mail para o Power Automate, que lança as linhas no Excel em 1 a 3 minutos.</span>':'<span><b>Envio por e-mail ainda não configurado no servidor</b> (faltam: '+esc((j.email&&j.email.faltando||[]).join(', '))+'). Enquanto isso, use <b>Ver lote</b> e envie o arquivo por e-mail manualmente.</span>');
+  $('atuEmail').className='status';
+  $('atuEmail').innerHTML='<span class="d"></span><span>Envio automático ativo: cada envio entra no <b>feed de lotes</b>, que o Power Automate lê e lança no Excel (alguns minutos). <button class="small" onclick="atuFeed()">Endereço do feed (Power Automate)</button></span><div id="atuFeedBox"></div>';
   atuRender();if(!primeira)toast('Lista atualizada.');
 }
 function atuRender(){
@@ -2591,13 +2591,19 @@ async function atuEnviar(simular){
     const j=await atuApi(corpo);
     if(simular){
       const txt=JSON.stringify(j.lote,null,1);
-      $('atuOut').innerHTML=`<p class="hint">Lote gerado (nada foi enviado): ${j.lote.linhas.length} pessoa(s), aba ${esc(j.lote.linhas[0]?j.lote.linhas[0].tabela:'')}. Para enviar à mão, baixe o arquivo e mande por e-mail com o assunto <b>[LISTA-PRESENCA] código ${esc(j.lote.loteId)}</b>.</p><pre>${esc(txt)}</pre><button class="small" onclick="atuBaixar()">Baixar lote (.txt)</button>`;
+      $('atuOut').innerHTML=`<p class="hint">Lote gerado (nada foi enviado): ${j.lote.linhas.length} pessoa(s), aba ${esc(j.lote.linhas[0]?j.lote.linhas[0].tabela:'')}. Nada foi enviado ao feed.</p><pre>${esc(txt)}</pre><button class="small" onclick="atuBaixar()">Baixar lote (.txt)</button>`;
       window._lote=txt;window._loteId=j.lote.loteId;return;
     }
     atuMemoSalvar(l,dest,extra);toast('Enviado! O Excel é atualizado em 1 a 3 minutos.');
     await atuCarregar(true);$('atuForm').innerHTML='';
   }catch(e){toast(e.message,1);$('atuOut').innerHTML='<p class="hint" style="color:var(--err)">'+esc(e.message)+'</p>'}
   if(bt)bt.classList.remove('busy');
+}
+async function atuFeed(novo){
+  if(novo&&!confirm('Gerar um endereço novo? O antigo para de funcionar e o gatilho do Power Automate precisa receber o novo.'))return;
+  try{const j=await atuApi({acao:'feed',novo:!!novo});
+    $('atuFeedBox').innerHTML=`<p class="hint" style="margin-top:8px">Cole este endereço no gatilho <b>RSS › Quando um item do feed é publicado</b> do fluxo. Não compartilhe: quem tiver o endereço vê os lotes dos últimos 7 dias.</p><div class="add"><input type="text" id="atuFeedUrl" readonly value="${esc(j.url)}" style="flex:1;min-width:260px" onclick="this.select()"><button class="small" onclick="navigator.clipboard.writeText($('atuFeedUrl').value).then(()=>toast('Endereço copiado.'))">Copiar</button><button class="small" onclick="atuFeed(true)">Gerar novo</button></div>`;
+  }catch(e){toast(e.message,1)}
 }
 function atuBaixar(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window._lote],{type:'text/plain'}));a.download='lote_'+window._loteId+'.txt';document.body.appendChild(a);a.click();a.remove()}
 </script>

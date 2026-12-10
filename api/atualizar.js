@@ -10,6 +10,14 @@ const M = require('./_mail');
 const depDe = m => (m && m.dep) || 'xi';
 const ENV = ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'ATU_DESTINO', 'ATU_CODIGO'];
 const faltando = () => ENV.filter(k => !process.env[k]);
+// Canal principal: feed RSS (/api/feed) lido pelo Power Automate. O e-mail fica desligado (o filtro da JDE bloqueia); ATU_USAR_EMAIL=1 religa.
+const usarEmail = () => process.env.ATU_USAR_EMAIL === '1' && !faltando().length;
+const canal = () => ({ ok: true, canal: usarEmail() ? 'feed+email' : 'feed', faltando: [] });
+async function feedTok(novo) {
+  let t = novo ? null : await L.redis(['GET', 'atu:feedtok']);
+  if (!t) { t = L.novoId() + L.novoId(); await L.redis(['SET', 'atu:feedtok', t]); }
+  return t;
+}
 const TAB_CAD = { colaborador: process.env.ATU_TAB_CADASTRO_COLAB || 'CADASTRO', terceiro: process.env.ATU_TAB_CADASTRO_TERC || 'Tab Terceiros' };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const normNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -74,7 +82,13 @@ module.exports = async (req, res) => {
     if (!auth) return;
     if (!auth.mestre) return L.enviar(res, 403, { erro: 'Esta área exige o PIN mestre.' });
 
-    if (b.acao === 'verificar') return L.enviar(res, 200, { ok: true, email: { ok: !faltando().length, faltando: faltando() } });
+    if (b.acao === 'verificar') return L.enviar(res, 200, { ok: true, email: canal() });
+
+    if (b.acao === 'feed') { // endereço do feed para colar no gatilho RSS do Power Automate
+      const t = await feedTok(!!b.novo);
+      const host = req.headers['x-forwarded-host'] || req.headers.host || 'lista-de-presen-a-vert.vercel.app';
+      return L.enviar(res, 200, { ok: true, url: 'https://' + host + '/api/feed?t=' + t });
+    }
 
     if (b.acao === 'listar') {
       const todas = await concluidas();
@@ -84,7 +98,7 @@ module.exports = async (req, res) => {
       const base = todas.sort((a, c) => String(c.meta.data || '').localeCompare(String(a.meta.data || '')) || (c.meta.criada || 0) - (a.meta.criada || 0)).slice(0, 80);
       const pres = await Promise.all(base.map(x => presentes(x.id, x.tipo)));
       return L.enviar(res, 200, {
-        ok: true, email: { ok: !faltando().length, faltando: faltando() },
+        ok: true, email: canal(),
         listas: base.map((x, k) => ({ id: x.id, tipo: x.tipo, dep: depDe(x.meta), depNome: nomeDep[depDe(x.meta)] || depDe(x.meta), meta: { treinamento: x.meta.treinamento, data: x.meta.data, turma: x.meta.turma, instrutor: x.meta.instrutor, carga: x.meta.carga }, presentes: pres[k], enviado: L.parse(enviados[x.id]), descartada: L.parse(descartados[x.id]) }))
       });
     }
@@ -137,14 +151,19 @@ module.exports = async (req, res) => {
       const lote = { loteId, tipo: destino, tabelaCadastro: TAB_CAD[destino], gerado: new Date().toISOString(), linhas: nomes.map(n => ({ nome: n, id: ids[normNome(n)] || '', treinamento: v.TREINAMENTO, tabela, data: m.data, valores: v })) };
       if (b.simular) return L.enviar(res, 200, { ok: true, simulado: true, lote });
 
-      const f = faltando();
-      if (f.length) return L.enviar(res, 503, { erro: 'O envio por e-mail ainda não foi configurado no servidor. Faltam as variáveis: ' + f.join(', ') + '.', faltando: f });
-      await M.enviarEmail({
-        user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD, para: process.env.ATU_DESTINO,
-        assunto: `[LISTA-PRESENCA] ${process.env.ATU_CODIGO} ${loteId}`,
-        texto: `Lote ${loteId}\nDestino: ${destino === 'terceiro' ? 'terceiros fixos' : 'colaboradores'} · aba ${tabela}\nTreinamento: ${v.TREINAMENTO} · ${m.data}\nPessoas: ${nomes.length}\n`,
-        anexoNome: `lote_${loteId}.txt`, anexoConteudo: JSON.stringify(lote)
-      });
+      await feedTok(false);
+      await L.redis(['LPUSH', 'atu:feed', JSON.stringify({ loteId, em: Date.now(), lote })]);
+      await L.redis(['LTRIM', 'atu:feed', 0, 29]);
+      if (usarEmail()) {
+        try {
+          await M.enviarEmail({
+            user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD, para: process.env.ATU_DESTINO,
+            assunto: `[LISTA-PRESENCA] ${process.env.ATU_CODIGO} ${loteId}`,
+            texto: `Lote ${loteId}\nDestino: ${destino === 'terceiro' ? 'terceiros fixos' : 'colaboradores'} · aba ${tabela}\nTreinamento: ${v.TREINAMENTO} · ${m.data}\nPessoas: ${nomes.length}\n`,
+            anexoNome: `lote_${loteId}.txt`, anexoConteudo: JSON.stringify(lote)
+          });
+        } catch (e) { /* o feed já tem o lote; o e-mail é só cópia */ }
+      }
       const reg = { em: Date.now(), lote: loteId, destino, tabela, qtd: nomes.length };
       await L.redis(['HSET', ENVIADOS, id, JSON.stringify(reg)]);
       await L.redis(['HDEL', DESCART, id]);
