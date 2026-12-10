@@ -2376,7 +2376,7 @@ function desenharH(){
     ${autoBoxH()}
     <p class="hint" style="margin:10px 0 6px">Olhe a foto e marque cada pessoa: <b>Presente</b> (assinou) ou <b>Ausente</b> (não assinou). ${conc?'':`<button class="small" onclick="todosP()">Marcar todos presentes</button>`}</p>
     <table class="mkt">${ps.map((p,i)=>`<tr><td>${i+1}</td><td><b>${esc(nomeCurto(p.nome))}</b>${p.extra?' <span class="pill f">não pré-cadastrado'+(p.linha?' · linha '+p.linha:'')+'</span>':''}${sugH(p.pid)}<br><small>${esc([p.re,p.cargo].filter(Boolean).join(' · '))}</small></td><td class="r">${bt(p.pid,'P','Presente','ok')}${bt(p.pid,'A','Ausente','no')}</td></tr>`).join('')}</table>
-    ${conc?'':`<div class="extra"><b>Alguém assinou e não estava na lista?</b> Digite nome e sobrenome:<div class="hfil" style="margin:6px 0 0"><input id="hExtra" placeholder="Nome e sobrenome" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraH()"><button class="small" onclick="addExtraH()">Incluir como presente</button></div>
+    ${conc?'':`<div class="extra"><b>Alguém assinou e não estava na lista?</b> Digite nome e sobrenome:<div class="hfil" style="margin:6px 0 0"><input id="hExtra" list="shePessoas" autocomplete="off" placeholder="Digite e escolha o nome na lista" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraH()"><button class="small" onclick="addExtraH()">Incluir como presente</button></div>
       ${hExtras.length?`<small>A incluir ao salvar: ${hExtras.map(e=>esc(e.n)+(e.l?' (linha '+e.l+')':'')).join(', ')}</small>`:''}</div>`}
     <p class="hint" style="margin:10px 0">Marcados: ${marcados} de ${ps.length} · Presentes: ${pres} · Ausentes: ${aus}</p>
     <div class="acts">
@@ -2425,13 +2425,20 @@ function autoBoxH(){
   const n=Object.values(hSug),nP=n.filter(v=>v==='P').length,nA=n.filter(v=>v==='A').length,nI=n.filter(v=>v==='?').length;
   return`<div class="extra"><b>Leitura automática da foto</b><br><small>Sugeriu ${nP} presente(s) (assinatura e cargo preenchidos) e ${nA} ausente(s) (assinatura ou cargo vazio)${nI?`, ${nI} para você decidir`:''}. O site só vê se há tinta na célula; não lê nomes nem confere a assinatura. <b>Confira na foto antes de concluir.</b></small>
     ${hAnot?`<img class="foto" alt="Foto da lista com a leitura automática" src="${hAnot}" onclick="this.classList.toggle('zoom')" title="Toque para ampliar"><small>Verde: assinatura e cargo preenchidos · Vermelho: assinatura ou cargo vazio · Laranja: incerto · Azul: escrita fora do pré-cadastro · Círculos rosa: os 4 cantos que o site achou (devem ficar sobre os quadrados pretos)</small><br><button class="small" onclick="abrirCantos()">Os quadrados rosa estão fora do lugar? Tocar nos 4 cantos</button>`:''}
-    ${hAuto.manu&&hAuto.manu.length?`<div style="margin-top:8px"><b>Escrita à mão fora do pré-cadastro:</b> ${hAuto.manu.map(m=>`<div class="hfil" style="margin:6px 0 0"><span>Linha ${m.n}:</span><input id="hl${m.n}" placeholder="Nome e sobrenome da linha ${m.n}" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraLinha(${m.n})"><button class="small" onclick="addExtraLinha(${m.n})">Incluir como presente</button></div>`).join('')}<small>Se não for um nome (rabisco ou mancha), ignore a linha.</small></div>`:''}</div>`;
+    ${hAuto.manu&&hAuto.manu.length?`<div style="margin-top:8px"><b>Escrita à mão fora do pré-cadastro:</b> ${hAuto.manu.map(m=>`<div class="hfil" style="margin:6px 0 0"><span>Linha ${m.n}:</span><input id="hl${m.n}" list="shePessoas" autocomplete="off" placeholder="Digite e escolha o nome na lista (linha ${m.n})" oninput="up(this)" onkeydown="if(event.key==='Enter')addExtraLinha(${m.n})"><button class="small" onclick="addExtraLinha(${m.n})">Incluir como presente</button></div>`).join('')}<small>Ao digitar, aparecem os nomes do cadastro SHECard: escolha um deles para o Excel achar a pessoa certa. Se não for um nome (rabisco ou mancha), ignore a linha.</small></div>`:''}</div>`;
 }
-function addExtraLinha(n){const i=$('hl'+n),v=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(v.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome da linha '+n+'.',1);return}
+// Nome digitado na conferência: usa o nome oficial do SHECard; se não existir no cadastro, pede confirmação
+function nomeConferido(v){
+  if(!SHE)return v;
+  const p=sheAchar(v);if(p)return p.nome;
+  return confirm('"'+v+'" não está no cadastro SHECard.\n\nSem o nome igual ao do cadastro, o Excel não acha o colaborador e ele fica pendente.\n\nOK = incluir assim mesmo · Cancelar = voltar e escolher o nome na lista')?v:null;
+}
+function addExtraLinha(n){const i=$('hl'+n);let v=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(v.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome da linha '+n+'.',1);return}
+  v=nomeConferido(v);if(!v){i.focus();return}
   hExtras=hExtras.filter(e=>e.l!==n);hExtras.push({n:v,l:n});if(hAuto&&hAuto.manu)hAuto.manu=hAuto.manu.filter(m=>m.n!==n);desenharH()}
 function marcarH(pid,v){delete hSug[pid];hMarcas[pid]=hMarcas[pid]===v?'':v;if(!hMarcas[pid])delete hMarcas[pid];desenharH()}
 function todosP(){HV.j.participantes.forEach(p=>{hMarcas[p.pid]='P';delete hSug[p.pid]});desenharH()}
-function addExtraH(){const i=$('hExtra'),n=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(n.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome.',1);return}hExtras.push({n,l:0});desenharH()}
+function addExtraH(){const i=$('hExtra');let n=(i.value||'').trim().replace(/\s+/g,' ').toUpperCase();if(n.split(' ').filter(w=>w.length>=2).length<2){toast('Digite nome e sobrenome.',1);return}n=nomeConferido(n);if(!n){i.focus();return}hExtras.push({n,l:0});desenharH()}
 async function salvarH(quieto){
   const marcas={};HV.j.participantes.forEach(p=>{marcas[p.pid]=hMarcas[p.pid]||''});
   const r=await hist('presenca',{id:HV.id,marcas,extras:hExtras.map(e=>({n:e.n,l:e.l||undefined}))});
