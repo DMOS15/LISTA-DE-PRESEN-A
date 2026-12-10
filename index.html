@@ -2534,7 +2534,8 @@ async function atuLiberar(){
 async function atuCarregar(primeira){
   const j=await atuApi({acao:'listar'});atuListas=j.listas||[];
   $('atuEmail').className='status';
-  $('atuEmail').innerHTML='<span class="d"></span><span>Envio automático ativo: cada envio entra no <b>feed de lotes</b>, que o Power Automate lê e lança no Excel (alguns minutos). <button class="small" onclick="atuFeed()">Endereço do feed (Power Automate)</button></span><div id="atuFeedBox"></div>';
+  $('atuEmail').innerHTML='<span class="d"></span><span>Envio automático ativo: cada envio vai direto para o Power Automate (webhook, na hora) e fica guardado no <b>feed de lotes</b> como reserva. <button class="small" onclick="atuWebhook()">Conexão com o Power Automate</button> <button class="small" onclick="atuFeed()">Endereço do feed</button></span><div id="atuWhBox"></div><div id="atuFeedBox"></div>';
+  atuWebhook(true);
   atuRender();if(!primeira)toast('Lista atualizada.');
 }
 function atuRender(){
@@ -2594,10 +2595,19 @@ async function atuEnviar(simular){
       $('atuOut').innerHTML=`<p class="hint">Lote gerado (nada foi enviado): ${j.lote.linhas.length} pessoa(s), aba ${esc(j.lote.linhas[0]?j.lote.linhas[0].tabela:'')}. Nada foi enviado ao feed.</p><pre>${esc(txt)}</pre><button class="small" onclick="atuBaixar()">Baixar lote (.txt)</button>`;
       window._lote=txt;window._loteId=j.lote.loteId;return;
     }
-    atuMemoSalvar(l,dest,extra);toast('Enviado! O Excel é atualizado em 1 a 3 minutos.');
+    atuMemoSalvar(l,dest,extra);toast(j.enviado&&j.enviado.canal==='webhook'?'Enviado! O Excel é atualizado em alguns segundos.':'Enviado pelo feed: o Power Automate confere a cada 30 minutos.'+(j.enviado&&/falhou/.test(j.enviado.canal)?' (o webhook falhou)':''));
     await atuCarregar(true);$('atuForm').innerHTML='';
   }catch(e){toast(e.message,1);$('atuOut').innerHTML='<p class="hint" style="color:var(--err)">'+esc(e.message)+'</p>'}
   if(bt)bt.classList.remove('busy');
+}
+async function atuWebhook(silencioso,corpo){
+  try{const j=await atuApi({acao:'webhook',...(corpo||{})});
+    const st=j.ativo?`<span class="ok">Webhook ativo (${esc(j.host)}): o Excel é atualizado em segundos.</span>`:'<span class="pend">Webhook não configurado: os lotes só saem pelo feed (o Power Automate confere a cada 30 min).</span>';
+    const tst=j.teste?(j.teste.ok?' <span class="ok">Teste enviado (status '+j.teste.status+').</span>':' <span class="pend">Teste falhou (status '+j.teste.status+').</span>'):'';
+    if(silencioso&&j.ativo){$('atuWhBox').innerHTML='<p class="hint" style="margin-top:6px">'+st+'</p>';return}
+    $('atuWhBox').innerHTML=`<p class="hint" style="margin-top:8px">${st}${tst}</p><div class="add"><input type="text" id="atuWhUrl" placeholder="Cole aqui a URL HTTP do gatilho de webhook do fluxo" style="flex:1;min-width:260px" autocomplete="off"><button class="small primary" onclick="atuWebhook(false,{url:$('atuWhUrl').value})">Salvar</button>${j.ativo?'<button class="small" onclick="atuWebhook(false,{testar:true})">Testar</button><button class="small" onclick="if(confirm(\'Remover o webhook? Os lotes passam a sair só pelo feed.\'))atuWebhook(false,{url:\'\'})">Remover</button>':''}</div><p class="hint">A URL é secreta: quem tiver pode disparar o fluxo. Ela fica guardada no servidor e não é mostrada de novo.</p>`;
+    if(corpo&&corpo.url!==undefined)toast(corpo.url?'Webhook salvo.':'Webhook removido.');
+  }catch(e){if(!silencioso)toast(e.message,1)}
 }
 async function atuFeed(novo){
   if(novo&&!confirm('Gerar um endereço novo? O antigo para de funcionar e o gatilho do Power Automate precisa receber o novo.'))return;

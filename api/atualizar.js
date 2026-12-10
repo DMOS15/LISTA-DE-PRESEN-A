@@ -13,6 +13,19 @@ const faltando = () => ENV.filter(k => !process.env[k]);
 // Canal principal: feed RSS (/api/feed) lido pelo Power Automate. O e-mail fica desligado (o filtro da JDE bloqueia); ATU_USAR_EMAIL=1 religa.
 const usarEmail = () => process.env.ATU_USAR_EMAIL === '1' && !faltando().length;
 const canal = () => ({ ok: true, canal: usarEmail() ? 'feed+email' : 'feed', faltando: [] });
+// Gatilho instantâneo: URL do webhook do Power Automate ("Quando uma solicitação de webhook do Teams é recebida", qualquer pessoa).
+const WH_OK = /^https:\/\/[a-z0-9.-]+\.(logic\.azure\.com|powerplatform\.com|powerautomate\.com)(:443)?\/[^\s]+$/i;
+async function chamarWebhook(url, lote) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const corpo = {
+      type: 'message', loteId: lote.loteId, lote64: Buffer.from(JSON.stringify(lote), 'utf8').toString('base64'),
+      attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: { type: 'AdaptiveCard', version: '1.4', body: [{ type: 'TextBlock', text: 'Lote ' + lote.loteId }] } }]
+    };
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctl.signal });
+    return { ok: r.ok, status: r.status };
+  } catch (e) { return { ok: false, status: 0 }; } finally { clearTimeout(to); }
+}
 async function feedTok(novo) {
   let t = novo ? null : await L.redis(['GET', 'atu:feedtok']);
   if (!t) { t = L.novoId() + L.novoId(); await L.redis(['SET', 'atu:feedtok', t]); }
@@ -84,6 +97,19 @@ module.exports = async (req, res) => {
 
     if (b.acao === 'verificar') return L.enviar(res, 200, { ok: true, email: canal() });
 
+    if (b.acao === 'webhook') { // ver/salvar/remover a URL do webhook (o valor nunca volta inteiro para a tela)
+      if (b.url !== undefined) {
+        const u = String(b.url || '').trim();
+        if (!u) await L.redis(['DEL', 'atu:webhook']);
+        else if (!WH_OK.test(u)) return L.enviar(res, 400, { erro: 'Endereço inválido: cole a URL HTTP do gatilho de webhook do Power Automate.' });
+        else await L.redis(['SET', 'atu:webhook', u]);
+      }
+      const u = await L.redis(['GET', 'atu:webhook']);
+      let teste = null;
+      if (u && b.testar) teste = await chamarWebhook(u, { loteId: 'teste-' + Date.now().toString(36), tipo: 'teste', linhas: [] });
+      return L.enviar(res, 200, { ok: true, ativo: !!u, host: u ? new URL(u).host : '', teste });
+    }
+
     if (b.acao === 'feed') { // endereço do feed para colar no gatilho RSS do Power Automate
       const t = await feedTok(!!b.novo);
       const host = req.headers['x-forwarded-host'] || req.headers.host || 'lista-de-presen-a-vert.vercel.app';
@@ -154,6 +180,9 @@ module.exports = async (req, res) => {
       await feedTok(false);
       await L.redis(['LPUSH', 'atu:feed', JSON.stringify({ loteId, em: Date.now(), lote })]);
       await L.redis(['LTRIM', 'atu:feed', 0, 29]);
+      let wh = null;
+      const whUrl = await L.redis(['GET', 'atu:webhook']);
+      if (whUrl) wh = await chamarWebhook(whUrl, lote);
       if (usarEmail()) {
         try {
           await M.enviarEmail({
@@ -164,7 +193,7 @@ module.exports = async (req, res) => {
           });
         } catch (e) { /* o feed já tem o lote; o e-mail é só cópia */ }
       }
-      const reg = { em: Date.now(), lote: loteId, destino, tabela, qtd: nomes.length };
+      const reg = { em: Date.now(), lote: loteId, destino, tabela, qtd: nomes.length, canal: wh ? (wh.ok ? 'webhook' : 'feed (webhook falhou ' + wh.status + ')') : 'feed' };
       await L.redis(['HSET', ENVIADOS, id, JSON.stringify(reg)]);
       await L.redis(['HDEL', DESCART, id]);
       await L.redis(['LPUSH', HIST, JSON.stringify({ ...reg, id, tipo, treinamento: v.TREINAMENTO, data: m.data, dep: depDe(m), reenvio: !!jaEnv })]);
