@@ -257,22 +257,23 @@ function main(workbook: ExcelScript.Workbook, loteJson: string): string {
       }
     }
 
-    // ---- acrescenta a linha: copia a última (fórmulas e formato) e troca só os campos acima ----
+    // ---- acrescenta a linha numa operação só (sem copyFrom, que falhava com vários envios ao mesmo tempo):
+    // colunas com fórmula recebem a fórmula da última linha (R1C1, então ajusta para a linha nova); as demais, o valor.
     const ultima = tabela.getRangeBetweenHeaderAndTotal().getLastRow();
-    const vazia: string[] = [];
-    for (let i = 0; i < cab.length; i++) vazia.push("");
-    tabela.addRow(-1, vazia);
-    const novaLinha = tabela.getRangeBetweenHeaderAndTotal().getLastRow();
-    novaLinha.copyFrom(ultima, ExcelScript.RangeCopyType.all, false, false);
-    for (const col of Object.keys(trocar)) {
-      const j = Number(col);
-      if (j === iLink) {
-        novaLinha.getCell(0, j).clear(ExcelScript.ClearApplyTo.contents);
-        novaLinha.getCell(0, j).clear(ExcelScript.ClearApplyTo.hyperlinks);
-      } else {
-        novaLinha.getCell(0, j).setValue(trocar[j]);
-      }
+    const formR1 = ultima.getFormulasR1C1()[0];
+    const linhaNova: (string | number | boolean)[] = [];
+    for (let j = 0; j < cab.length; j++) {
+      const f = String(formR1[j]);
+      if (f.charAt(0) === "=" && trocar[j] === undefined) linhaNova.push(f);
+      else if (j === iLink) linhaNova.push("");
+      else linhaNova.push(trocar[j] !== undefined ? trocar[j] : nova[j]);
     }
+    const constantes: (string | number | boolean)[] = [];
+    for (let j = 0; j < linhaNova.length; j++) constantes.push(String(linhaNova[j]).charAt(0) === "=" ? "" : linhaNova[j]);
+    tabela.addRow(-1, constantes);
+    const novaLinha = tabela.getRangeBetweenHeaderAndTotal().getLastRow();
+    novaLinha.setFormulasR1C1([linhaNova]);
+    if (iLink >= 0) novaLinha.getCell(0, iLink).clear(ExcelScript.ClearApplyTo.hyperlinks);
 
     aba.vals.push(nova);
     res.adicionadas++;
